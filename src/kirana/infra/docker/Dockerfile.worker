@@ -4,7 +4,7 @@
 # ==============================================================================
 # Stage 1: Build dependencies
 # ==============================================================================
-FROM python:3.10-slim as builder
+FROM python:3.14-slim as builder
 
 # Установка системных зависимостей для сборки
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -37,7 +37,7 @@ RUN --mount=type=cache,target=/tmp/poetry_cache \
 # ==============================================================================
 # Stage 2: Runtime
 # ==============================================================================
-FROM python:3.10-slim
+FROM python:3.14-slim
 
 # Установка только runtime зависимостей
 RUN apt-get update && apt-get install -y --no-install-recommends \
