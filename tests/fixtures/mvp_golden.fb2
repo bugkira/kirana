@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description>
+    <title-info>
+      <book-title>Kirana MVP Golden Fixture</book-title>
+      <author>
+        <first-name>Test</first-name>
+        <last-name>Author</last-name>
+      </author>
+      <lang>ru</lang>
+      <genre>sf_fantasy</genre>
+    </title-info>
+    <document-info>
+      <id>kirana-mvp-golden-1</id>
+      <version>1.0</version>
+      <author>
+        <nickname>Kirana</nickname>
+      </author>
+      <program-used>Kirana MVP golden file</program-used>
+      <date value="2026-03-28">2026-03-28</date>
+    </document-info>
+  </description>
+  <body>
+    <section>
+      <title><p>Глава первая</p></title>
+      <p>
+        Это эталонный тестовый текст для пайплайна Kirana. Он должен успешно пройти
+        предобработку FB2, парсинг секций, чанкинг и индексацию. Вопросы к RAG можно
+        задавать про «эталонный тестовый текст» или про «Kirana MVP».
+      </p>
+      <p>
+        Второй абзац добавлен, чтобы в документе было достаточно символов для
+        формирования нескольких чанков при типичных настройках chunk_size.
+        Кириллица и латиница смешаны намеренно: Kirana pipeline smoke test.
+      </p>
+      <empty-line/>
+      <p>
+        Третий блок текста: именованная сущность для проверки NER — город Москва
+        и персона Иван Иванов встречаются в одном предложении.
+      </p>
+    </section>
+    <section>
+      <title><p>Глава вторая</p></title>
+      <p>
+        Дополнительная секция для проверки иерархии структурных единиц и порядка
+        чанков внутри документа. Конец эталонного содержимого.
+      </p>
+    </section>
+  </body>
+</FictionBook>

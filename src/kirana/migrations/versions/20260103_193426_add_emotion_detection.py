@@ -1,0 +1,94 @@
+"""Add emotion detection fields to chunks and structural_units.
+
+Revision ID: 20260103_193426
+Revises: 20260103_0001
+Create Date: 2026-01-03 19:34:26.000000
+"""
+from typing import Sequence, Union
+
+from alembic import op
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
+
+
+# revision identifiers, used by Alembic.
+revision: str = '20260103_193426'
+down_revision: Union[str, None] = '20260103_0001'
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    # Add emotion detection fields to chunks table
+    op.add_column(
+        'chunks',
+        sa.Column('emotion_label', sa.String(length=50), nullable=True)
+    )
+    op.add_column(
+        'chunks',
+        sa.Column('emotion_confidence', sa.Float(), nullable=True)
+    )
+    op.add_column(
+        'chunks',
+        sa.Column('emotion_distribution', postgresql.JSONB(astext_type=sa.Text()), nullable=True)
+    )
+    op.add_column(
+        'chunks',
+        sa.Column('emotion_model_name', sa.String(length=100), nullable=True)
+    )
+
+    # Add emotion detection fields to structural_units table
+    op.add_column(
+        'structural_units',
+        sa.Column('emotion_label', sa.String(length=50), nullable=True)
+    )
+    op.add_column(
+        'structural_units',
+        sa.Column('emotion_confidence', sa.Float(), nullable=True)
+    )
+    op.add_column(
+        'structural_units',
+        sa.Column('emotion_distribution', postgresql.JSONB(astext_type=sa.Text()), nullable=True)
+    )
+    op.add_column(
+        'structural_units',
+        sa.Column('emotion_model_name', sa.String(length=100), nullable=True)
+    )
+
+    # Add index on emotion_label for faster filtering (optional but useful)
+    op.create_index(
+        'ix_chunks_emotion_label',
+        'chunks',
+        ['emotion_label'],
+        unique=False
+    )
+    op.create_index(
+        'ix_structural_units_emotion_label',
+        'structural_units',
+        ['emotion_label'],
+        unique=False
+    )
+
+
+def downgrade() -> None:
+    # Drop indexes
+    op.drop_index('ix_structural_units_emotion_label', table_name='structural_units')
+    op.drop_index('ix_chunks_emotion_label', table_name='chunks')
+
+    # Drop columns from structural_units
+    op.drop_column('structural_units', 'emotion_model_name')
+    op.drop_column('structural_units', 'emotion_distribution')
+    op.drop_column('structural_units', 'emotion_confidence')
+    op.drop_column('structural_units', 'emotion_label')
+
+    # Drop columns from chunks
+    op.drop_column('chunks', 'emotion_model_name')
+    op.drop_column('chunks', 'emotion_distribution')
+    op.drop_column('chunks', 'emotion_confidence')
+    op.drop_column('chunks', 'emotion_label')
+
+
+
+
+
+

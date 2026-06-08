@@ -1,0 +1,37 @@
+<noinclude>
+Инфобокс персонажа Kirana — разметка как в ранних ревизиях (caption, clear:right, строка «Личные данные», англ. подписи полей).
+|float=no — без float (MEDIAWIKI_INFOBOX_FLOAT_RIGHT=false). Нужны ParserFunctions.
+После правок: scripts/mediawiki_upload_kirana_infobox_template.py
+</noinclude><table class="wikitable" style="{{#ifeq:{{{float|yes}}}|no|float:none;clear:none;width:22em;font-size:88%;margin:0 0 1em 0;|float:right;clear:right;width:22em;font-size:88%;margin:0 0 1em 1em;}}">
+<caption>{{#if:{{{title|}}}|'''{{{title}}}'''|'''Персонаж'''}}</caption>
+<tr><th colspan="2" style="text-align:center;">Личные данные</th></tr>
+{{#if:{{{gender|}}}|<tr><th>gender</th><td>{{{gender|}}}</td></tr>}}
+{{#if:{{{age|}}}|<tr><th>age</th><td>{{{age|}}}</td></tr>}}
+{{#if:{{{alias|}}}|<tr><th>alias</th><td>{{{alias|}}}</td></tr>}}
+{{#if:{{{height|}}}|<tr><th>height</th><td>{{{height|}}}</td></tr>}}
+{{#if:{{{hair|}}}|<tr><th>hair</th><td>{{{hair|}}}</td></tr>}}
+{{#if:{{{eyes|}}}|<tr><th>eyes</th><td>{{{eyes|}}}</td></tr>}}
+{{#if:{{{appearance|}}}|<tr><th>appearance</th><td>{{{appearance|}}}</td></tr>}}
+{{#if:{{{skin|}}}|<tr><th>skin</th><td>{{{skin|}}}</td></tr>}}
+{{#if:{{{species|}}}|<tr><th>species</th><td>{{{species|}}}</td></tr>}}
+{{#if:{{{born|}}}|<tr><th>born</th><td>{{{born|}}}</td></tr>}}
+{{#if:{{{occupation|}}}|<tr><th>occupation</th><td>{{{occupation|}}}</td></tr>}}
+{{#if:{{{role|}}}|<tr><th>role</th><td>{{{role|}}}</td></tr>}}
+{{#if:{{{home|}}}|<tr><th>home</th><td>{{{home|}}}</td></tr>}}
+{{#if:{{{residence|}}}|<tr><th>residence</th><td>{{{residence|}}}</td></tr>}}
+{{#if:{{{family|}}}|<tr><th>family</th><td>{{{family|}}}</td></tr>}}
+{{#if:{{{relatives|}}}|<tr><th>relatives</th><td>{{{relatives|}}}</td></tr>}}
+{{#if:{{{weapon|}}}|<tr><th>weapon</th><td>{{{weapon|}}}</td></tr>}}
+{{#if:{{{fate|}}}|<tr><th>fate</th><td>{{{fate|}}}</td></tr>}}
+{{#if:{{{loyalty|}}}|<tr><th>loyalty</th><td>{{{loyalty|}}}</td></tr>}}
+{{#if:{{{abilities|}}}|<tr><th>abilities</th><td>{{{abilities|}}}</td></tr>}}
+{{#if:{{{allies|}}}|<tr><th>allies</th><td>{{{allies|}}}</td></tr>}}
+{{#if:{{{enemies|}}}|<tr><th>enemies</th><td>{{{enemies|}}}</td></tr>}}
+{{#if:{{{mentor|}}}|<tr><th>mentor</th><td>{{{mentor|}}}</td></tr>}}
+{{#if:{{{apprentice|}}}|<tr><th>apprentice</th><td>{{{apprentice|}}}</td></tr>}}
+{{#if:{{{creator|}}}|<tr><th>creator</th><td>{{{creator|}}}</td></tr>}}
+{{#if:{{{turned|}}}|<tr><th>turned</th><td>{{{turned|}}}</td></tr>}}
+{{#if:{{{first_appearance|}}}|<tr><th>first_appearance</th><td>{{{first_appearance|}}}</td></tr>}}
+{{#if:{{{image_primary_url|}}}|<tr><th>image_primary_url</th><td>{{{image_primary_url|}}}</td></tr>}}
+{{#if:{{{extra_lines|}}}|<tr><td colspan="2">{{{extra_lines|}}}</td></tr>}}
+</table>

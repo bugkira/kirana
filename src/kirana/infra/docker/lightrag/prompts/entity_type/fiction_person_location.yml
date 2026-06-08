@@ -1,0 +1,32 @@
+# LightRAG entity extraction profile: fiction — only Person + Location.
+# Mount via PROMPT_DIR + ENTITY_TYPE_PROMPT_FILE in docker-compose (profile lightrag).
+
+entity_types_guidance: |
+  Extract ONLY entities of the following types. Skip everything else (doors, keys,
+  objects, abstract concepts, events, organizations) — do NOT output them as Other.
+
+  - Person: named human characters (including titles: граф, маг, дворецкий)
+  - Location: named places (город, замок, комната, кабинет, коридор)
+
+entity_extraction_examples:
+  - |
+    ---Entity Types---
+    - Person: named human characters
+    - Location: named places (rooms, buildings, cities)
+
+    ---Input Text---
+    ```
+    Дворецкий указал на дверь в кабинет графа. Алистер вошёл в кабинет и увидел за столом графа Дрейка.
+    Ключ лежал на столе, но Алистер его не взял.
+    ```
+
+    ---Output---
+    entity{tuple_delimiter}Дворецкий{tuple_delimiter}Person{tuple_delimiter}Дворецкий указывает Алистеру путь в кабинет графа.
+    entity{tuple_delimiter}Алистер{tuple_delimiter}Person{tuple_delimiter}Алистер входит в кабинет графа и видит графа Дрейка.
+    entity{tuple_delimiter}Граф Дрейк{tuple_delimiter}Person{tuple_delimiter}Граф Дрейк сидит за столом в своём кабинете.
+    entity{tuple_delimiter}Кабинет графа{tuple_delimiter}Location{tuple_delimiter}Кабинет графа — комната, куда входит Алистер.
+    relation{tuple_delimiter}Дворецкий{tuple_delimiter}Алистер{tuple_delimiter}service, guidance{tuple_delimiter}Дворецкий указывает Алистеру путь в кабинет.
+    relation{tuple_delimiter}Алистер{tuple_delimiter}Граф Дрейк{tuple_delimiter}meeting, visit{tuple_delimiter}Алистер входит в кабинет и видит графа Дрейка за столом.
+    relation{tuple_delimiter}Алистер{tuple_delimiter}Кабинет графа{tuple_delimiter}movement, entry{tuple_delimiter}Алистер входит в кабинет графа.
+    relation{tuple_delimiter}Граф Дрейк{tuple_delimiter}Кабинет графа{tuple_delimiter}ownership, residence{tuple_delimiter}Граф Дрейк находится в своём кабинете.
+    {completion_delimiter}

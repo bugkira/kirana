@@ -1,0 +1,59 @@
+# Staging окружение - конфигурация для тестирования перед production
+
+version: '3.8'
+
+services:
+  api:
+    environment:
+      API_RELOAD: "false"
+      LOG_LEVEL: "INFO"
+      JSON_LOGS: "true"
+      SENTRY_ENVIRONMENT: "staging"
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  celery-worker:
+    environment:
+      LOG_LEVEL: "INFO"
+      JSON_LOGS: "true"
+      SENTRY_ENVIRONMENT: "staging"
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+    command: celery -A src.kirana.tasks.app worker --loglevel=info --concurrency=4
+
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}  # Должен быть установлен в .env.staging
+    restart: always
+
+  elasticsearch:
+    environment:
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"  # Больше памяти для staging
+    restart: always
+
+
+
+
+
+
+
+
+
+
+
+
+

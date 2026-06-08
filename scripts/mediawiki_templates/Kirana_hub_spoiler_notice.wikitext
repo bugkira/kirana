@@ -1,0 +1,6 @@
+<!-- Опционально: перенесите текст в шаблон и вызывайте с Main Page как {{Kirana hub spoiler notice}}.
+     По умолчанию плашка встроена в hub_main_page_wikitext (kirana.mediawiki.hub_wikitext). -->
+{| class="wikitable kirana-hub-notice" style="width:100%; background:#fff8e6;"
+|-
+| '''Внимание.''' Статьи этой вики могут раскрывать сюжетные повороты и исходы событий. Читайте на свой страх и риск.
+|}

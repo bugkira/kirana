@@ -1,0 +1,2 @@
+"""LightRAG sidecar integration."""
+

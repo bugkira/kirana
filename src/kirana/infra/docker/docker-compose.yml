@@ -1,0 +1,721 @@
+# docker-compose.yml для Kirana
+# Основная инфраструктура: БД, приложение, базовый мониторинг
+
+services:
+  # ============================================================================
+  # База Данных PostgreSQL
+  # ============================================================================
+  postgres:
+    image: postgres:15
+    container_name: kirana-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================================================
+  # Поисковый Движок Elasticsearch
+  # ============================================================================
+  elasticsearch:
+    image: elasticsearch:8.11.1
+    container_name: kirana-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      # В dev-окружениях Docker часто живёт на разделе с небольшим % свободного места.
+      # Пороговые проверки могут переводить индексы в read-only (flood stage) и ломать ingest.
+      - cluster.routing.allocation.disk.threshold_enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    ports:
+      - "${ELASTICSEARCH_PORT:-9200}:9200"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sSf 'http://localhost:9200/_cluster/health?wait_for_status=yellow'"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  # ============================================================================
+  # Векторная База Данных Qdrant
+  # Образ: REST API и dashboard на порту 6333 контейнера, gRPC на 6334.
+  # С хоста: http://localhost:${QDRANT_REST_PORT:-6333}/dashboard
+  # ============================================================================
+  qdrant:
+    image: qdrant/qdrant:v1.16.3
+    container_name: kirana-qdrant
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    ports:
+      - "${QDRANT_REST_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD-SHELL", "true"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # ============================================================================
+  # Брокер Сообщений RabbitMQ (для Celery)
+  # ============================================================================
+  rabbitmq:
+    image: rabbitmq:3.12-management
+    container_name: kirana-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq/
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    ports:
+      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running", "-q"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================================================
+  # RabbitMQ Init - создание admin пользователя через HTTP API
+  # ============================================================================
+  rabbitmq-init:
+    image: curlimages/curl:latest
+    container_name: kirana-rabbitmq-init
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_ADMIN_USER: ${RABBITMQ_ADMIN_USER:-admin}
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD:-admin}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_MGMT_PORT: ${RABBITMQ_MGMT_PORT:-15672}
+    volumes:
+      - ./rabbitmq-init.sh:/rabbitmq-init.sh:ro
+    networks:
+      - kirana-net
+    entrypoint: ["/bin/sh", "/rabbitmq-init.sh"]
+    restart: "no"  # Запускается только один раз
+
+  # ============================================================================
+  # Хранилище Redis (для Celery Backend и Кэша)
+  # ============================================================================
+  redis:
+    image: redis:7.2
+    container_name: kirana-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ============================================================================
+  # Database Migrations (Alembic)
+  # ============================================================================
+  migrations:
+    build:
+      context: ../../../..
+      dockerfile: src/kirana/infra/docker/Dockerfile.api
+    container_name: kirana-migrations
+    environment:
+      # Database
+      POSTGRES_URL: postgresql+asyncpg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@postgres:5432/${POSTGRES_DB:-db}
+      POSTGRES_POOL_SIZE: ${POSTGRES_POOL_SIZE:-10}
+      POSTGRES_MAX_OVERFLOW: ${POSTGRES_MAX_OVERFLOW:-20}
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JSON_LOGS: ${JSON_LOGS:-false}
+    volumes:
+      - ../../../../src/kirana/migrations:/app/src/kirana/migrations:ro
+    networks:
+      - kirana-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"  # Запускается только один раз
+    command: >
+      /bin/sh -c "
+        echo '🔄 Применение миграций базы данных...' &&
+        cd /app/src/kirana/migrations &&
+        export PYTHONPATH=/app/src:$$PYTHONPATH &&
+        export PATH=/app/.venv/bin:$$PATH &&
+        /app/.venv/bin/alembic upgrade head &&
+        echo '✅ Миграции успешно применены!'
+      "
+
+  # ============================================================================
+  # FastAPI Приложение
+  # ============================================================================
+  api:
+    build:
+      context: ../../../..
+      dockerfile: src/kirana/infra/docker/Dockerfile.api.cuda
+    container_name: kirana-api
+    stop_grace_period: 30s  # Время для graceful shutdown
+    environment:
+      # Database
+      POSTGRES_URL: postgresql+asyncpg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@postgres:5432/${POSTGRES_DB:-db}
+      POSTGRES_POOL_SIZE: ${POSTGRES_POOL_SIZE:-10}
+      POSTGRES_MAX_OVERFLOW: ${POSTGRES_MAX_OVERFLOW:-20}
+      # Elasticsearch (используем формат для списка через запятую)
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_TIMEOUT: ${ELASTICSEARCH_TIMEOUT:-120}
+      ELASTICSEARCH_MAX_RETRIES: ${ELASTICSEARCH_MAX_RETRIES:-5}
+      ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:-}
+      ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-}
+      ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:-}
+      # Qdrant — HTTP к сервису qdrant всегда на 6333 внутри сети compose
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_TIMEOUT: ${QDRANT_TIMEOUT:-30}
+      QDRANT_COLLECTION_NAME: ${QDRANT_COLLECTION_NAME:-kirana_chunks_default}
+      # Redis
+      REDIS_URL: redis://redis:6379/0
+      REDIS_CACHE_TTL: ${REDIS_CACHE_TTL:-3600}
+      # Celery (используем admin пользователя по умолчанию)
+      CELERY_BROKER_URL: amqp://${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}@rabbitmq:5672//
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      # API
+      API_HOST: ${API_HOST:-0.0.0.0}
+      API_PORT: 8000
+      METRICS_PORT: ${METRICS_PORT:-8001}
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JSON_LOGS: ${JSON_LOGS:-false}
+      # LLM (для доступа к LM Studio на хосте используйте OLLAMA_BASE_URL=http://host.docker.internal:1234)
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:1234}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen/qwen3-1.7b}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-http://host.docker.internal:1234}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-qwen/qwen3-1.7b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Deep Research: role-specific LLM overrides (optional)
+      DR_PLANNER_MODEL_NAME: ${DR_PLANNER_MODEL_NAME:-}
+      DR_READER_MODEL_NAME: ${DR_READER_MODEL_NAME:-}
+      DR_SYNTHESIS_MODEL_NAME: ${DR_SYNTHESIS_MODEL_NAME:-}
+      DR_PLANNER_ENABLE_THINKING: ${DR_PLANNER_ENABLE_THINKING:-}
+      DR_READER_ENABLE_THINKING: ${DR_READER_ENABLE_THINKING:-}
+      DR_SYNTHESIS_ENABLE_THINKING: ${DR_SYNTHESIS_ENABLE_THINKING:-}
+      # 0 при отсутствии в .env → лимитер выключен (см. settings.llm_rpm)
+      LLM_RPM: ${LLM_RPM:-0}
+      # Кэш ответов LLM в Redis (LangChain): 1 = повторные те же промпты без вызова шлюза
+      LLM_RESPONSE_CACHE_ENABLED: ${LLM_RESPONSE_CACHE_ENABLED:-0}
+      LLM_RESPONSE_CACHE_TTL_SEC: ${LLM_RESPONSE_CACHE_TTL_SEC:-604800}
+      # Кэш эмбеддингов в Redis (kirana:emb:v1:*): повтор тот же текст не дергает /embeddings
+      EMBEDDING_VECTOR_CACHE_ENABLED: ${EMBEDDING_VECTOR_CACHE_ENABLED:-0}
+      EMBEDDING_VECTOR_CACHE_TTL_SEC: ${EMBEDDING_VECTOR_CACHE_TTL_SEC:-604800}
+      # В контейнере 127.0.0.1 — не Redis compose; не подставляйте из хоста. Сервис: redis:6379
+      LLM_RATE_LIMIT_REDIS_URL: redis://redis:6379/0
+      INGEST_FILEPATH_HOST_PREFIX: ${INGEST_FILEPATH_HOST_PREFIX:-}
+      INGEST_FILEPATH_CONTAINER_PREFIX: ${INGEST_FILEPATH_CONTAINER_PREFIX:-}
+      # Other settings from .env
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-200}
+      CHUNKER_STRATEGY: ${CHUNKER_STRATEGY:-recursive_character}
+      CHUNKER_KEEP_SEPARATOR: ${CHUNKER_KEEP_SEPARATOR:-false}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Qwen/Qwen3-Embedding-0.6B}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_DEVICE: ${EMBEDDING_DEVICE:-cpu}
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-16}
+      # RAG fan-out (multi-query retrieval)
+      RAG_ENABLE_QUERY_FANOUT: ${RAG_ENABLE_QUERY_FANOUT:-0}
+      RAG_NUM_PARAPHRASES: ${RAG_NUM_PARAPHRASES:-1}
+      RAG_ENABLE_HYDE: ${RAG_ENABLE_HYDE:-0}
+      RAG_HYDE_MAX_SENTENCES: ${RAG_HYDE_MAX_SENTENCES:-6}
+      RAG_FANOUT_POOL_MAX_CANDIDATES: ${RAG_FANOUT_POOL_MAX_CANDIDATES:-80}
+      RAG_FANOUT_TIMING_REPRO: ${RAG_FANOUT_TIMING_REPRO:-0}
+      # Optional int|None. Не передаём пустую строку, иначе pydantic пытается парсить '' как int.
+      # Если нужно переопределить — задайте конкретное число в .env.
+      # (None => использовать rag_top_k_vector/rag_top_k_text)
+      RAG_FANOUT_USE_SEPARATE_LLM: ${RAG_FANOUT_USE_SEPARATE_LLM:-1}
+      RAG_FANOUT_LLM_PROVIDER: ${RAG_FANOUT_LLM_PROVIDER:-}
+      RAG_FANOUT_LLM_MODEL_NAME: ${RAG_FANOUT_LLM_MODEL_NAME:-}
+      RAG_FANOUT_LLM_TEMPERATURE: ${RAG_FANOUT_LLM_TEMPERATURE:-0.2}
+      RAG_FANOUT_LLM_MAX_TOKENS: ${RAG_FANOUT_LLM_MAX_TOKENS:-256}
+      RAG_RERANKER_DEVICE: ${RAG_RERANKER_DEVICE:-cuda}
+      RAG_RERANKER_BATCH_SIZE: ${RAG_RERANKER_BATCH_SIZE:-4}
+      RAG_RERANKER_MODEL: ${RAG_RERANKER_MODEL:-Qwen/Qwen3-Reranker-0.6B}
+      RAG_RERANKER_PROVIDER: ${RAG_RERANKER_PROVIDER:-local}
+      RAG_RERANKER_HTTP_BASE_URL: ${RAG_RERANKER_HTTP_BASE_URL:-}
+      RAG_RERANKER_HTTP_TIMEOUT_SEC: ${RAG_RERANKER_HTTP_TIMEOUT_SEC:-120}
+      RAG_RERANKER_HTTP_MAX_DOCUMENTS: ${RAG_RERANKER_HTTP_MAX_DOCUMENTS:-10000}
+      RAG_ENABLE_RERANKER: ${RAG_ENABLE_RERANKER:-1}
+      RAG_VALIDATION_REPORT_IN_RESPONSE: ${RAG_VALIDATION_REPORT_IN_RESPONSE:-0}
+      # LightRAG sidecar (optional)
+      LIGHTRAG_ENABLED: ${LIGHTRAG_ENABLED:-0}
+      LIGHTRAG_BASE_URL: ${LIGHTRAG_BASE_URL:-http://lightrag:8080}
+      LIGHTRAG_TIMEOUT_SEC: ${LIGHTRAG_TIMEOUT_SEC:-20}
+      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-32}
+      MKL_NUM_THREADS: ${MKL_NUM_THREADS:-32}
+      TORCH_NUM_THREADS: ${TORCH_NUM_THREADS:-32}
+      PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
+    volumes:
+      - ../../../../src/kirana/library:/app/src/kirana/library
+      # Как у celery-worker: правки RAG/retriever и API без пересборки образа
+      - ../../../../src/kirana:/app/src/kirana
+    ports:
+      - "${API_PORT:-8000}:8000"
+      - "${METRICS_PORT:-8001}:8001"
+    networks:
+      - kirana-net
+    gpus: all
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+      elasticsearch:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health/"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 120s
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ============================================================================
+  # Celery Worker
+  # ============================================================================
+  celery-worker:
+    build:
+      context: ../../../..
+      dockerfile: src/kirana/infra/docker/Dockerfile.worker
+    container_name: kirana-celery-worker
+    stop_grace_period: 30s  # Время для graceful shutdown
+    # Exec-форма не раскрывает $HOSTNAME — раньше в -d уходило буквально «celery@$HOSTNAME»,
+    # healthcheck всегда fail. Ping без -d опрашивает всех подключённых воркеров.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A kirana.tasks.app inspect ping -t 5 | grep -q pong || exit 1"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+    environment:
+      # Database
+      POSTGRES_URL: postgresql+asyncpg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@postgres:5432/${POSTGRES_DB:-db}
+      # Elasticsearch (используем формат для списка через запятую)
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_TIMEOUT: ${ELASTICSEARCH_TIMEOUT:-120}
+      ELASTICSEARCH_MAX_RETRIES: ${ELASTICSEARCH_MAX_RETRIES:-5}
+      ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:-}
+      ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-}
+      ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:-}
+      # Qdrant — HTTP к сервису qdrant всегда на 6333 внутри сети compose
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_TIMEOUT: ${QDRANT_TIMEOUT:-30}
+      QDRANT_COLLECTION_NAME: ${QDRANT_COLLECTION_NAME:-kirana_chunks_default}
+      # Redis
+      REDIS_URL: redis://redis:6379/0
+      # Celery (используем admin пользователя по умолчанию)
+      CELERY_BROKER_URL: amqp://${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}@rabbitmq:5672//
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      CELERY_TASK_SERIALIZER: ${CELERY_TASK_SERIALIZER:-json}
+      CELERY_RESULT_SERIALIZER: ${CELERY_RESULT_SERIALIZER:-json}
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      JSON_LOGS: ${JSON_LOGS:-false}
+      # LLM (те же, что у API: воркер должен достучаться до LM Studio на хосте)
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-http://host.docker.internal:1234}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:1234}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen/qwen3-1.7b}
+      LLM_MODEL_NAME: ${LLM_MODEL_NAME:-qwen/qwen3-1.7b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # Deep Research: role-specific LLM overrides (optional)
+      DR_PLANNER_MODEL_NAME: ${DR_PLANNER_MODEL_NAME:-}
+      DR_READER_MODEL_NAME: ${DR_READER_MODEL_NAME:-}
+      DR_SYNTHESIS_MODEL_NAME: ${DR_SYNTHESIS_MODEL_NAME:-}
+      DR_PLANNER_ENABLE_THINKING: ${DR_PLANNER_ENABLE_THINKING:-}
+      DR_READER_ENABLE_THINKING: ${DR_READER_ENABLE_THINKING:-}
+      DR_SYNTHESIS_ENABLE_THINKING: ${DR_SYNTHESIS_ENABLE_THINKING:-}
+      LLM_RPM: ${LLM_RPM:-0}
+      LLM_RESPONSE_CACHE_ENABLED: ${LLM_RESPONSE_CACHE_ENABLED:-0}
+      LLM_RESPONSE_CACHE_TTL_SEC: ${LLM_RESPONSE_CACHE_TTL_SEC:-604800}
+      EMBEDDING_VECTOR_CACHE_ENABLED: ${EMBEDDING_VECTOR_CACHE_ENABLED:-0}
+      EMBEDDING_VECTOR_CACHE_TTL_SEC: ${EMBEDDING_VECTOR_CACHE_TTL_SEC:-604800}
+      LLM_RATE_LIMIT_REDIS_URL: redis://redis:6379/0
+      INGEST_FILEPATH_HOST_PREFIX: ${INGEST_FILEPATH_HOST_PREFIX:-}
+      INGEST_FILEPATH_CONTAINER_PREFIX: ${INGEST_FILEPATH_CONTAINER_PREFIX:-}
+      # Other settings
+      CHUNK_SIZE: ${CHUNK_SIZE:-1000}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-200}
+      CHUNKER_STRATEGY: ${CHUNKER_STRATEGY:-recursive_character}
+      CHUNKER_KEEP_SEPARATOR: ${CHUNKER_KEEP_SEPARATOR:-false}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-Qwen/Qwen3-Embedding-0.6B}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-local}
+      EMBEDDING_DEVICE: ${WORKER_EMBEDDING_DEVICE:-cpu}
+      EMBEDDING_BATCH_SIZE: ${WORKER_EMBEDDING_BATCH_SIZE:-16}
+      NER_DEVICE: ${NER_DEVICE:-cpu}
+      # RAG fan-out (multi-query retrieval)
+      RAG_ENABLE_QUERY_FANOUT: ${RAG_ENABLE_QUERY_FANOUT:-0}
+      RAG_NUM_PARAPHRASES: ${RAG_NUM_PARAPHRASES:-1}
+      RAG_ENABLE_HYDE: ${RAG_ENABLE_HYDE:-0}
+      RAG_HYDE_MAX_SENTENCES: ${RAG_HYDE_MAX_SENTENCES:-6}
+      RAG_FANOUT_POOL_MAX_CANDIDATES: ${RAG_FANOUT_POOL_MAX_CANDIDATES:-80}
+      # Optional int|None. Не передаём пустую строку, иначе pydantic пытается парсить '' как int.
+      # Если нужно переопределить — задайте конкретное число в .env.
+      # (None => использовать rag_top_k_vector/rag_top_k_text)
+      RAG_FANOUT_USE_SEPARATE_LLM: ${RAG_FANOUT_USE_SEPARATE_LLM:-1}
+      RAG_FANOUT_LLM_PROVIDER: ${RAG_FANOUT_LLM_PROVIDER:-}
+      RAG_FANOUT_LLM_MODEL_NAME: ${RAG_FANOUT_LLM_MODEL_NAME:-}
+      RAG_FANOUT_LLM_TEMPERATURE: ${RAG_FANOUT_LLM_TEMPERATURE:-0.2}
+      RAG_FANOUT_LLM_MAX_TOKENS: ${RAG_FANOUT_LLM_MAX_TOKENS:-256}
+      RAG_RERANKER_PROVIDER: ${RAG_RERANKER_PROVIDER:-local}
+      RAG_RERANKER_HTTP_BASE_URL: ${RAG_RERANKER_HTTP_BASE_URL:-}
+      RAG_RERANKER_HTTP_TIMEOUT_SEC: ${RAG_RERANKER_HTTP_TIMEOUT_SEC:-120}
+      RAG_RERANKER_HTTP_MAX_DOCUMENTS: ${RAG_RERANKER_HTTP_MAX_DOCUMENTS:-10000}
+      RAG_ENABLE_RERANKER: ${RAG_ENABLE_RERANKER:-1}
+      OMP_NUM_THREADS: ${OMP_NUM_THREADS:-32}
+      MKL_NUM_THREADS: ${MKL_NUM_THREADS:-32}
+      TORCH_NUM_THREADS: ${TORCH_NUM_THREADS:-32}
+      PYTORCH_CUDA_ALLOC_CONF: ${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
+    volumes:
+      - ../../../../src/kirana/library:/app/src/kirana/library
+      # Монтируем код, чтобы воркер подхватывал изменения без пересборки образа
+      - ../../../../src/kirana:/app/src/kirana
+    networks:
+      - kirana-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+      elasticsearch:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ============================================================================
+  # Flower - Мониторинг Celery
+  # ============================================================================
+  flower:
+    image: mher/flower:2.0.1
+    container_name: kirana-flower
+    # Celery control / enable_events открывает вторичные соединения через kombu без
+    # hostname в URL → по умолчанию localhost:5672 внутри контейнера → Connection refused.
+    # Явный broker в env совпадает с worker/api (см. issues Flower + Celery 5).
+    environment:
+      CELERY_BROKER_URL: amqp://${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}@rabbitmq:5672//
+      BROKER_URL: amqp://${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}@rabbitmq:5672//
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    command: >
+      celery flower
+      --broker=amqp://${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}@rabbitmq:5672//
+      --broker_api=http://${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}@rabbitmq:15672/api
+      --port=5555
+      --basic_auth=${RABBITMQ_ADMIN_USER:-admin}:${RABBITMQ_ADMIN_PASSWORD:-admin}
+    ports:
+      - "${FLOWER_PORT:-5555}:5555"
+    networks:
+      - kirana-net
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Flower защищён basic_auth. Шлём базовую авторизацию из env, иначе будет 401.
+      test: ["CMD-SHELL", "python -c \"import os, urllib.request; u=os.getenv('RABBITMQ_ADMIN_USER','admin'); p=os.getenv('RABBITMQ_ADMIN_PASSWORD','admin'); req=urllib.request.Request('http://localhost:5555/', headers={'Authorization':'Basic '+__import__('base64').b64encode((u+':'+p).encode()).decode()}); urllib.request.urlopen(req, timeout=5).read(); print('ok')\" || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # ============================================================================
+  # Streamlit - Веб-интерфейс
+  # ============================================================================
+  streamlit:
+    build:
+      context: ../../../..
+      dockerfile: src/kirana/infra/docker/Dockerfile.streamlit
+    container_name: kirana-streamlit
+    environment:
+      PYTHONPATH: /app/src
+      # Используем имя сервиса для доступа из контейнера, но localhost для браузера
+      # Streamlit код автоматически определит правильный URL
+      KIRANA_API_URL: http://api:8000
+      # Страница «Путь данных»: прямой доступ к PG / ES / Qdrant (как у api)
+      POSTGRES_URL: postgresql+asyncpg://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-admin}@postgres:5432/${POSTGRES_DB:-db}
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: "6333"
+      QDRANT_COLLECTION_NAME: ${QDRANT_COLLECTION_NAME:-kirana_chunks_default}
+    volumes:
+      - ../../../../src/kirana/streamlit_app.py:/app/src/kirana/streamlit_app.py:ro
+      # UI вынесен в kirana.app — без маунта контейнер остаётся на старом слое образа без app/
+      - ../../../../src/kirana/app:/app/src/kirana/app:ro
+      # Settings иначе берутся из слоя образа и расходятся с репозиторием (AttributeError на новых полях)
+      - ../../../../src/kirana/config:/app/src/kirana/config:ro
+      # database/* (ES client, хелперы фильтрации для «Путь данных») — иначе ImportError на новых символах
+      - ../../../../src/kirana/database:/app/src/kirana/database:ro
+      - ../../../../src/kirana/reset_pipeline_data.py:/app/src/kirana/reset_pipeline_data.py:ro
+      - ../../../../src/kirana/tools:/app/src/kirana/tools:ro
+      - ../../../../src/kirana/library:/app/src/kirana/library
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+    # Добавляем host.docker.internal для доступа к хосту из контейнера (Linux)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - kirana-net
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    command: streamlit run src/kirana/streamlit_app.py --server.address=0.0.0.0
+
+  # ============================================================================
+  # LightRAG (опционально, profile: lightrag) — внешний RAG движок (sidecar)
+  # Запуск: docker compose --profile lightrag up -d lightrag
+  # ============================================================================
+  lightrag:
+    image: ${LIGHTRAG_IMAGE:-ghcr.io/hkuds/lightrag:latest}
+    container_name: kirana-lightrag
+    profiles: [lightrag]
+    environment:
+      LIGHTRAG_PORT: ${LIGHTRAG_CONTAINER_PORT:-9621}
+      # OpenAI-compatible LLM + embeddings (use same gateway as Kirana)
+      LLM_BINDING: ${LIGHTRAG_LLM_BINDING:-openai}
+      LLM_BINDING_HOST: ${OPENAI_BASE_URL:-}
+      LLM_BINDING_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL_NAME:-}
+      SUMMARY_LANGUAGE: ${LIGHTRAG_SUMMARY_LANGUAGE:-Russian}
+      OPENAI_LLM_EXTRA_BODY: ${LIGHTRAG_OPENAI_EXTRA_BODY:-}
+      EMBEDDING_BINDING: ${LIGHTRAG_EMBEDDING_BINDING:-openai}
+      EMBEDDING_BINDING_HOST: ${OPENAI_BASE_URL:-}
+      EMBEDDING_BINDING_API_KEY: ${OPENAI_API_KEY:-}
+      EMBEDDING_MODEL: ${LIGHTRAG_EMBEDDING_MODEL:-Qwen/Qwen3-Embedding-4B}
+      EMBEDDING_DIM: ${LIGHTRAG_EMBEDDING_DIM:-1024}
+      # Fiction KG: skip artifact/concept noise at extraction time (LightRAG 1.4.x: JSON array)
+      ENTITY_TYPES: ${LIGHTRAG_ENTITY_TYPES:-["Person","Location"]}
+    ports:
+      - "${LIGHTRAG_PORT:-18080}:${LIGHTRAG_CONTAINER_PORT:-9621}"
+    volumes:
+      # LightRAG input dir (read-only): only selected books for "out of the box" testing
+      - ../../../../src/kirana/library/lightrag_inputs:/app/data/inputs
+      # Optional entity-type prompt profiles (used when LightRAG supports ENTITY_TYPE_PROMPT_FILE)
+      - ./lightrag/prompts:/app/prompts:ro
+      # Persist LightRAG working directory in a named volume
+      - lightrag_rag_storage:/app/data/rag_storage
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf 'http://localhost:9621/health' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  # ============================================================================
+  # MediaWiki (опционально, profile: wiki) — четвёртая ось хранения / локальная вики
+  # Запуск только вики (без API/Postgres и т.д.): docker compose --profile wiki up -d mediawiki
+  # Удобнее: make -C src/kirana/infra wiki-up
+  # Первичная установка: mediawiki-install.sh → php maintenance/run.php install
+  # См. architecture/data_processing/IN_PROGRESS_fandom_wiki/mediawiki_publish.md
+  # ============================================================================
+  mediawiki-html-init:
+    image: mediawiki:1.41.5
+    container_name: kirana-mediawiki-html-init
+    profiles: [wiki]
+    user: root
+    volumes:
+      - mediawiki_html:/target
+    networks:
+      - kirana-net
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if [ ! -f /target/api.php ]; then
+          cp -a /var/www/html/. /target/
+          chown -R www-data:www-data /target
+        fi
+
+  mediawiki-mariadb:
+    image: mariadb:10.11
+    container_name: kirana-mediawiki-mariadb
+    profiles: [wiki]
+    environment:
+      MYSQL_DATABASE: ${MEDIAWIKI_DB_NAME:-mediawiki}
+      MYSQL_USER: ${MEDIAWIKI_DB_USER:-mediawiki}
+      MYSQL_PASSWORD: ${MEDIAWIKI_DB_PASSWORD:-mediawiki}
+      MYSQL_ROOT_PASSWORD: ${MEDIAWIKI_DB_ROOT_PASSWORD:-mediawiki_root}
+    volumes:
+      - mediawiki_mariadb_data:/var/lib/mysql
+    ports:
+      - "${MEDIAWIKI_DB_PORT:-3307}:3306"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    restart: unless-stopped
+
+  mediawiki-install:
+    image: mediawiki:1.41.5
+    container_name: kirana-mediawiki-install
+    profiles: [wiki]
+    user: root
+    depends_on:
+      mediawiki-mariadb:
+        condition: service_healthy
+      mediawiki-html-init:
+        condition: service_completed_successfully
+    environment:
+      MEDIAWIKI_DB_HOST: mediawiki-mariadb
+      MEDIAWIKI_DB_NAME: ${MEDIAWIKI_DB_NAME:-mediawiki}
+      MEDIAWIKI_DB_USER: ${MEDIAWIKI_DB_USER:-mediawiki}
+      MEDIAWIKI_DB_PASSWORD: ${MEDIAWIKI_DB_PASSWORD:-mediawiki}
+      MEDIAWIKI_PUBLIC_URL: ${MEDIAWIKI_PUBLIC_URL:-http://localhost:8080}
+      MEDIAWIKI_LANG: ${MEDIAWIKI_LANG:-en}
+      MEDIAWIKI_SITE_NAME: ${MEDIAWIKI_SITE_NAME:-Kirana Wiki}
+      MEDIAWIKI_ADMIN_USER: ${MEDIAWIKI_ADMIN_USER:-Wikiadmin}
+      MEDIAWIKI_ADMIN_PASSWORD: ${MEDIAWIKI_ADMIN_PASSWORD:-kirana_mediawiki_dev_admin}
+      MEDIAWIKI_SCRIPT_PATH: ${MEDIAWIKI_SCRIPT_PATH:-}
+    volumes:
+      - mediawiki_html:/var/www/html
+      - ./mediawiki-install.sh:/mediawiki-install.sh:ro
+    networks:
+      - kirana-net
+    entrypoint: ["/bin/sh", "/mediawiki-install.sh"]
+
+  mediawiki-bot-init:
+    image: mediawiki:1.41.5
+    container_name: kirana-mediawiki-bot-init
+    profiles: [wiki]
+    user: root
+    depends_on:
+      mediawiki-mariadb:
+        condition: service_healthy
+      mediawiki-html-init:
+        condition: service_completed_successfully
+      mediawiki-install:
+        condition: service_completed_successfully
+    environment:
+      MEDIAWIKI_BOT_USER: ${MEDIAWIKI_BOT_USER:-KiranaBot}
+      MEDIAWIKI_BOT_PASSWORD: ${MEDIAWIKI_BOT_PASSWORD:-kirana_mw_bot_dev}
+    volumes:
+      - mediawiki_html:/var/www/html
+      - ./mediawiki-bot-init.sh:/mediawiki-bot-init.sh:ro
+    networks:
+      - kirana-net
+    entrypoint: ["/bin/sh", "/mediawiki-bot-init.sh"]
+
+  mediawiki:
+    image: mediawiki:1.41.5
+    container_name: kirana-mediawiki
+    profiles: [wiki]
+    depends_on:
+      mediawiki-mariadb:
+        condition: service_healthy
+      mediawiki-html-init:
+        condition: service_completed_successfully
+      mediawiki-install:
+        condition: service_completed_successfully
+      mediawiki-bot-init:
+        condition: service_completed_successfully
+    volumes:
+      - mediawiki_html:/var/www/html
+    ports:
+      - "${MEDIAWIKI_PORT:-8080}:80"
+    networks:
+      - kirana-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://localhost/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+# ============================================================================
+# Volumes
+# ============================================================================
+volumes:
+  postgres_data:
+    driver: local
+  es_data:
+    driver: local
+  qdrant_storage:
+    driver: local
+  rabbitmq_data:
+    driver: local
+  redis_data:
+    driver: local
+  lightrag_rag_storage:
+    driver: local
+  mediawiki_html:
+    driver: local
+  mediawiki_mariadb_data:
+    driver: local
+
+# ============================================================================
+# Networks
+# ============================================================================
+networks:
+  kirana-net:
+    driver: bridge
+

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <title>Kirana — Чат</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Source Sans Pro", sans-serif; background: #fafafa; color: #31333f; }
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar { width: 280px; background: #f0f2f6; padding: 1rem 1.25rem; border-right: 1px solid #e6e9ef; }
+    .sidebar h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    .sidebar .nav { list-style: none; padding: 0; margin: 1rem 0; }
+    .sidebar .nav li { padding: .55rem .75rem; border-radius: .5rem; margin-bottom: .25rem; color: #555; }
+    .sidebar .nav li.active { background: #fff; font-weight: 600; color: #ff4b4b; }
+    .main { flex: 1; padding: 2rem 2.5rem; max-width: 960px; }
+    h2 { margin-top: 0; }
+    .msg { margin-bottom: 1rem; padding: 1rem 1.1rem; border-radius: .75rem; line-height: 1.55; }
+    .user { background: #eef2ff; margin-left: 2rem; }
+    .assistant { background: #fff; border: 1px solid #e6e9ef; margin-right: 1rem; }
+    .cite { color: #ff4b4b; font-weight: 700; font-size: .85em; vertical-align: super; }
+    .expander { border: 1px solid #e6e9ef; border-radius: .5rem; margin-top: .75rem; overflow: hidden; }
+    .expander summary { cursor: pointer; padding: .65rem .9rem; background: #f8f9fb; font-weight: 600; }
+    .expander .body { padding: .85rem .9rem; font-size: .95rem; color: #444; }
+    .validation { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: .5rem; padding: .75rem .9rem; margin-top: .75rem; }
+    .mock-note { position: fixed; bottom: 8px; right: 12px; font-size: 11px; color: #999; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <h1>📚 Kirana</h1>
+      <p><strong>Система анализа документов</strong></p>
+      <ul class="nav">
+        <li>Dashboard</li>
+        <li class="active">Чат</li>
+        <li>Обработка</li>
+        <li>Документы</li>
+      </ul>
+    </aside>
+    <main class="main">
+      <h2>💬 Чат с ассистентом по документам</h2>
+      <div class="msg user">Кто такой Германн и как он связан с «Пиковой дамой»?</div>
+      <div class="msg assistant">
+        Германн — инженер, сын обрусевшего немца; он одержим легендой о трёх выигрышных картах и
+        добивается доступа к графине, хранительнице секрета<span class="cite">[1]</span>.
+        Его мотив — разбогатеть и обеспечить независимость, что толкает сюжет к трагической развязке<span class="cite">[2]</span>.
+        <details class="expander" open>
+          <summary>📎 Источники ответа</summary>
+          <div class="body">
+            <strong>Фрагмент 1.</strong> «Германн был сын обрусевшего немца… не касался и процентов, жил одним жалованьем…»<br/>
+            <small>chunk_id: 8f3a… · score: 0.91</small><br/><br/>
+            <strong>Фрагмент 2.</strong> «…тайна трёх карт и визит к графине…»<br/>
+            <small>chunk_id: c21b… · score: 0.87</small>
+          </div>
+        </details>
+        <details class="expander" open>
+          <summary>✅ Проверка ответа</summary>
+          <div class="body validation">
+            Ссылки: все [1][2] привязаны к чанкам · Цитаты: дословные фрагменты найдены · Связность: ok
+          </div>
+        </details>
+      </div>
+    </main>
+  </div>
+  <div class="mock-note">mock · appendix D</div>
+</body>
+</html>

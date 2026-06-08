@@ -1,0 +1,64 @@
+# Testing окружение - конфигурация для интеграционных тестов
+
+version: '3.8'
+
+services:
+  # Используем тестовые БД с быстрой очисткой
+  postgres:
+    environment:
+      POSTGRES_DB: test_db
+    tmpfs:
+      - /var/lib/postgresql/data  # Временная файловая система для быстрой очистки
+
+  elasticsearch:
+    environment:
+      - "ES_JAVA_OPTS=-Xms256m -Xmx256m"  # Меньше памяти для тестов
+
+  redis:
+    command: redis-server --save ""  # Отключаем персистентность для тестов
+
+  api:
+    environment:
+      LOG_LEVEL: "DEBUG"
+      JSON_LOGS: "false"
+    command: uvicorn src.kirana.api.main:app --host 0.0.0.0 --port 8000
+
+  celery-worker:
+    environment:
+      LOG_LEVEL: "DEBUG"
+      JSON_LOGS: "false"
+    command: celery -A src.kirana.tasks.app worker --loglevel=debug --concurrency=1
+
+  # Отключаем мониторинг для тестов (не нужен)
+  flower:
+    profiles:
+      - disabled  # Запускается только если явно указан профиль
+
+  prometheus:
+    profiles:
+      - disabled
+
+  postgres-exporter:
+    profiles:
+      - disabled
+
+  redis-exporter:
+    profiles:
+      - disabled
+
+  elasticsearch-exporter:
+    profiles:
+      - disabled
+
+
+
+
+
+
+
+
+
+
+
+
+

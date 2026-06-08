@@ -1,0 +1,76 @@
+// Фрагменты: чанки, упоминания, внутренние ссылки, wiki по чанкам
+// Часть: 02_chunks_and_mentions
+
+Table chunks {
+  chunk_id text [pk]
+  unit_id text [not null]
+  processed_doc_id text [not null]
+  sequence_order_in_unit int [not null]
+  chunking_method varchar
+  token_count int
+}
+
+Table fandom_wiki_chunk_extractions {
+  processed_doc_id text [pk]
+  chunk_id text [pk]
+  schema_version varchar [not null]
+  model_id varchar [not null]
+  payload jsonb [not null]
+  status varchar [not null]
+  error text
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table internal_links {
+  link_id text [pk]
+  source_chunk_id text [not null]
+  target_chunk_id text [not null]
+  link_context text
+  link_type varchar
+}
+
+Table named_entity_mentions {
+  mention_id text [pk]
+  chunk_id text [not null]
+  entity_text text [not null]
+  entity_type varchar [not null]
+  start_offset_in_chunk int
+  end_offset_in_chunk int
+  ner_model_used varchar
+  confidence_score float
+  entity_id text
+}
+
+Table processed_documents {
+  processed_doc_id text [pk]
+  source_id text [not null]
+  processed_filepath text
+  processed_format varchar
+  detected_language varchar
+  raw_metadata jsonb
+  title text
+  authors text[]
+  series_title text
+  series_number int
+}
+
+Table structural_units {
+  unit_id text [pk]
+  processed_doc_id text [not null]
+  parent_unit_id text
+  unit_type varchar [not null]
+  sequence_order int [not null]
+  title text
+  parsing_method varchar
+}
+
+Ref: structural_units.processed_doc_id > processed_documents.processed_doc_id
+Ref: structural_units.parent_unit_id > structural_units.unit_id
+Ref: chunks.unit_id > structural_units.unit_id
+Ref: chunks.processed_doc_id > processed_documents.processed_doc_id
+Ref: fandom_wiki_chunk_extractions.processed_doc_id > processed_documents.processed_doc_id
+Ref: fandom_wiki_chunk_extractions.chunk_id > chunks.chunk_id
+Ref: internal_links.source_chunk_id > chunks.chunk_id
+Ref: internal_links.target_chunk_id > chunks.chunk_id
+Ref: named_entity_mentions.chunk_id > chunks.chunk_id

@@ -1,0 +1,67 @@
+# FastAPI + PyTorch с CUDA (reranker Qwen3-Reranker на GPU).
+# Базовый CPU-образ: Dockerfile.api (python:3.10-slim).
+# Сборка: из корня репозитория, как в docker-compose.yml.
+
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04 AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-venv \
+    python3-dev \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -sS https://bootstrap.pypa.io/get-pip.py | python3
+
+RUN pip3 install --no-cache-dir poetry==1.8.3
+
+ENV POETRY_NO_INTERACTION=1 \
+    POETRY_VENV_IN_PROJECT=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache
+
+WORKDIR /app
+COPY pyproject.toml poetry.lock ./
+
+RUN --mount=type=cache,target=/tmp/poetry_cache \
+    poetry config virtualenvs.in-project true && \
+    poetry config virtualenvs.create true && \
+    poetry config cache-dir /tmp/poetry_cache && \
+    poetry env use python3 && \
+    poetry install --only main --no-root
+
+# Колёса с PyPI — CPU; для GPU подменяем torch (на cu124 нет 2.9.x, используем cu126).
+RUN poetry run pip install --no-cache-dir --force-reinstall \
+    "torch==2.9.1" --index-url https://download.pytorch.org/whl/cu126
+
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 1000 appuser && \
+    mkdir -p /app /app/logs && \
+    chown -R appuser:appuser /app
+
+WORKDIR /app
+COPY --from=builder /app/.venv /app/.venv
+COPY --chown=appuser:appuser src/ ./src/
+
+RUN mkdir -p /app/src/kirana/library/raw /app/src/kirana/library/processed && \
+    chown -R appuser:appuser /app/src/kirana/library
+
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH="/app/src"
+
+USER appuser
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD curl -f http://localhost:${API_PORT:-8000}/api/v1/health/ || exit 1
+
+EXPOSE 8000 8001
+
+CMD ["uvicorn", "kirana.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

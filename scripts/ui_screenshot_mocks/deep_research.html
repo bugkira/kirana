@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <title>Kirana — Deep Research</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Source Sans Pro", sans-serif; background: #fafafa; color: #31333f; }
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar { width: 280px; background: #f0f2f6; padding: 1rem 1.25rem; border-right: 1px solid #e6e9ef; }
+    .sidebar h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    .sidebar .nav { list-style: none; padding: 0; margin: 1rem 0; }
+    .sidebar .nav li { padding: .55rem .75rem; border-radius: .5rem; margin-bottom: .25rem; color: #555; }
+    .sidebar .nav li.active { background: #fff; font-weight: 600; color: #ff4b4b; }
+    .main { flex: 1; padding: 2rem 2.5rem; max-width: 980px; }
+    h2 { margin-top: 0; }
+    .mode { display: inline-block; background: #eef2ff; color: #3730a3; padding: .25rem .55rem; border-radius: .35rem; font-size: .85rem; margin-bottom: 1rem; }
+    .timeline { border-left: 3px solid #ff4b4b; margin-left: .5rem; padding-left: 1.25rem; }
+    .step { position: relative; margin-bottom: 1rem; background: #fff; border: 1px solid #e6e9ef; border-radius: .65rem; padding: .85rem 1rem; }
+    .step::before { content: ""; position: absolute; left: -1.55rem; top: 1rem; width: 12px; height: 12px; background: #ff4b4b; border-radius: 50%; border: 2px solid #fff; }
+    .step h4 { margin: 0 0 .35rem; font-size: .95rem; }
+    .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; font-size: .85rem; color: #555; }
+    .meta span { background: #f8f9fb; padding: .35rem .5rem; border-radius: .35rem; }
+    .answer { background: #fff; border: 1px solid #e6e9ef; border-radius: .65rem; padding: 1rem; margin-top: 1rem; line-height: 1.55; }
+    .mock-note { position: fixed; bottom: 8px; right: 12px; font-size: 11px; color: #999; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <h1>📚 Kirana</h1>
+      <p><strong>Система анализа документов</strong></p>
+      <ul class="nav">
+        <li>Dashboard</li>
+        <li class="active">Чат</li>
+        <li>Обработка</li>
+      </ul>
+    </aside>
+    <main class="main">
+      <h2>💬 Чат · Deep Research</h2>
+      <div class="mode">mode: deep_research · trace: light</div>
+      <details open style="border:1px solid #e6e9ef;border-radius:.65rem;padding:.5rem 1rem;background:#fff;margin-bottom:1rem;">
+        <summary style="font-weight:600;cursor:pointer;">🧭 Ход исследования (deep research)</summary>
+        <div class="timeline" style="margin-top:1rem;">
+          <div class="step">
+            <h4>Итерация 1 · plan + retrieve</h4>
+            <div class="meta">
+              <span>next_action: retrieve</span>
+              <span>retrieval_grade: partial</span>
+              <span>evidence_count: 4</span>
+            </div>
+          </div>
+          <div class="step">
+            <h4>Итерация 2 · read + verify</h4>
+            <div class="meta">
+              <span>next_action: synthesize</span>
+              <span>retrieval_grade: good</span>
+              <span>evidence_count: 9</span>
+            </div>
+          </div>
+          <div class="step">
+            <h4>Итерация 3 · synthesis</h4>
+            <div class="meta">
+              <span>next_action: finish</span>
+              <span>planner_skipped: false</span>
+              <span>tasks_pending: 0 / 3</span>
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="answer">
+        <strong>Ответ.</strong> Оркестратор deep research за три итерации собрал доказательства по мотивам Германна,
+        проверил цитаты и сформировал связный ответ с привязкой к чанкам корпуса «Пиковая дама».
+      </div>
+    </main>
+  </div>
+  <div class="mock-note">mock · appendix D</div>
+</body>
+</html>

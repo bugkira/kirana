@@ -1,0 +1,229 @@
+// Kirana PostgreSQL — from SQLAlchemy models (linter_polygon)
+// https://dbdiagram.io — Import / paste
+
+Table ner_entity_categories {
+  category_id text [pk]
+  category_name varchar [not null]
+  description text
+  is_active bool [not null]
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table source_documents {
+  source_id text [pk]
+  filepath text [not null]
+  original_filename text
+  original_format varchar
+  processing_status varchar
+  added_timestamp text [not null]
+  error_message text
+  indexing_status varchar
+  indexing_error text
+  indexing_updated_at text
+  pipeline_stage varchar
+}
+
+Table processed_documents {
+  processed_doc_id text [pk]
+  source_id text [not null]
+  processed_filepath text
+  processed_format varchar
+  detected_language varchar
+  raw_metadata jsonb
+  title text
+  authors text[]
+  series_title text
+  series_number int
+}
+
+Table document_global_entity_catalogs {
+  processed_doc_id text [pk]
+  schema_version varchar [not null]
+  model_id varchar
+  raw_ner_stats jsonb [not null]
+  llm_catalog_response jsonb [not null]
+  pre_merge_entities jsonb [not null]
+  merged_entities jsonb [not null]
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table document_glossary_runs {
+  glossary_run_id text [pk]
+  processed_doc_id text [not null]
+  source_id text
+  params jsonb [not null]
+  cold_schema varchar
+  llm_schema varchar
+  model_id varchar
+  status varchar [not null]
+  error text
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table document_ontologies {
+  processed_doc_id text [pk]
+  schema_version varchar [not null]
+  model_id_o0 varchar [not null]
+  model_id_o1 varchar
+  payload jsonb [not null]
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table structural_units {
+  unit_id text [pk]
+  processed_doc_id text [not null]
+  parent_unit_id text
+  unit_type varchar [not null]
+  sequence_order int [not null]
+  title text
+  parsing_method varchar
+}
+
+Table chunks {
+  chunk_id text [pk]
+  unit_id text [not null]
+  processed_doc_id text [not null]
+  sequence_order_in_unit int [not null]
+  chunking_method varchar
+  token_count int
+}
+
+Table document_glossary_entries {
+  entry_id text [pk]
+  glossary_run_id text [not null]
+  processed_doc_id text [not null]
+  norm_key text [not null]
+  classification varchar [not null]
+  headword_display text [not null]
+  definition text [not null]
+  morphology jsonb
+  examples jsonb [not null]
+  surface_forms jsonb
+  provenance jsonb
+  created_at text [not null]
+}
+
+Table entities {
+  entity_id text [pk]
+  processed_doc_id text [not null]
+  canonical_name text [not null]
+  entity_type varchar [not null]
+  first_mention_chunk_id text
+  first_mention_text text [not null]
+  aliases jsonb
+  titles jsonb
+  created_at text [not null]
+}
+
+Table fandom_wiki_chunk_extractions {
+  processed_doc_id text [pk]
+  chunk_id text [pk]
+  schema_version varchar [not null]
+  model_id varchar [not null]
+  payload jsonb [not null]
+  status varchar [not null]
+  error text
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table internal_links {
+  link_id text [pk]
+  source_chunk_id text [not null]
+  target_chunk_id text [not null]
+  link_context text
+  link_type varchar
+}
+
+Table document_ontology_entity_schemas {
+  processed_doc_id text [pk]
+  entity_id text [pk]
+  schema_version varchar [not null]
+  model_id varchar [not null]
+  payload jsonb [not null]
+  status varchar [not null]
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table entity_relations {
+  relation_id text [pk]
+  processed_doc_id text [not null]
+  subject_entity_id text [not null]
+  object_entity_id text [not null]
+  predicate_text text [not null]
+  predicate_kind varchar
+  keywords jsonb
+  evidence_chunk_ids text[]
+  weight float
+  confidence float
+  source varchar [not null]
+  source_ref jsonb
+  knowledge_run_id text
+  created_at text [not null]
+}
+
+Table fandom_wiki_entity_drafts {
+  processed_doc_id text [pk]
+  entity_id text [pk]
+  schema_version varchar [not null]
+  model_id varchar [not null]
+  payload jsonb [not null]
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table fandom_wiki_entity_merged {
+  processed_doc_id text [pk]
+  entity_id text [pk]
+  schema_version varchar [not null]
+  model_id varchar [not null]
+  payload jsonb [not null]
+  created_at text [not null]
+  updated_at text [not null]
+}
+
+Table named_entity_mentions {
+  mention_id text [pk]
+  chunk_id text [not null]
+  entity_text text [not null]
+  entity_type varchar [not null]
+  start_offset_in_chunk int
+  end_offset_in_chunk int
+  ner_model_used varchar
+  confidence_score float
+  entity_id text
+}
+
+Ref: processed_documents.source_id > source_documents.source_id
+Ref: document_global_entity_catalogs.processed_doc_id > processed_documents.processed_doc_id
+Ref: document_glossary_runs.processed_doc_id > processed_documents.processed_doc_id
+Ref: document_glossary_runs.source_id > source_documents.source_id
+Ref: document_ontologies.processed_doc_id > processed_documents.processed_doc_id
+Ref: structural_units.processed_doc_id > processed_documents.processed_doc_id
+Ref: structural_units.parent_unit_id > structural_units.unit_id
+Ref: chunks.unit_id > structural_units.unit_id
+Ref: chunks.processed_doc_id > processed_documents.processed_doc_id
+Ref: document_glossary_entries.glossary_run_id > document_glossary_runs.glossary_run_id
+Ref: document_glossary_entries.processed_doc_id > processed_documents.processed_doc_id
+Ref: entities.processed_doc_id > processed_documents.processed_doc_id
+Ref: entities.first_mention_chunk_id > chunks.chunk_id
+Ref: fandom_wiki_chunk_extractions.processed_doc_id > processed_documents.processed_doc_id
+Ref: fandom_wiki_chunk_extractions.chunk_id > chunks.chunk_id
+Ref: internal_links.source_chunk_id > chunks.chunk_id
+Ref: internal_links.target_chunk_id > chunks.chunk_id
+Ref: document_ontology_entity_schemas.processed_doc_id > processed_documents.processed_doc_id
+Ref: document_ontology_entity_schemas.entity_id > entities.entity_id
+Ref: entity_relations.processed_doc_id > processed_documents.processed_doc_id
+Ref: entity_relations.subject_entity_id > entities.entity_id
+Ref: entity_relations.object_entity_id > entities.entity_id
+Ref: fandom_wiki_entity_drafts.processed_doc_id > processed_documents.processed_doc_id
+Ref: fandom_wiki_entity_drafts.entity_id > entities.entity_id
+Ref: fandom_wiki_entity_merged.processed_doc_id > processed_documents.processed_doc_id
+Ref: fandom_wiki_entity_merged.entity_id > entities.entity_id
+Ref: named_entity_mentions.chunk_id > chunks.chunk_id
+Ref: named_entity_mentions.entity_id > entities.entity_id

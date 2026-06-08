@@ -1,0 +1,80 @@
+# Dockerfile для Celery worker
+# Multi-stage build для оптимизации размера образа
+
+# ==============================================================================
+# Stage 1: Build dependencies
+# ==============================================================================
+FROM python:3.10-slim as builder
+
+# Установка системных зависимостей для сборки
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Установка Poetry
+RUN pip install --no-cache-dir poetry==1.8.3
+
+# Настройка Poetry (создавать виртуальное окружение в проекте)
+ENV POETRY_NO_INTERACTION=1 \
+    POETRY_VENV_IN_PROJECT=1 \
+    POETRY_CACHE_DIR=/tmp/poetry_cache
+
+# Копирование файлов зависимостей (только для установки зависимостей)
+WORKDIR /app
+COPY pyproject.toml poetry.lock ./
+
+# Настройка Poetry и установка зависимостей
+# Используем BuildKit cache mount для кэширования Poetry кэша между сборками
+RUN --mount=type=cache,target=/tmp/poetry_cache \
+    poetry config virtualenvs.in-project true && \
+    poetry config virtualenvs.create true && \
+    poetry config cache-dir /tmp/poetry_cache && \
+    poetry env use python && \
+    poetry install --only main --no-root && \
+    test -d /app/.venv || (echo "ERROR: .venv not found in /app" && exit 1)
+
+# ==============================================================================
+# Stage 2: Runtime
+# ==============================================================================
+FROM python:3.10-slim
+
+# Установка только runtime зависимостей
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Создание пользователя для запуска приложения
+RUN useradd -m -u 1000 appuser && \
+    mkdir -p /app /app/logs && \
+    chown -R appuser:appuser /app
+
+# Копирование виртуального окружения из builder
+COPY --from=builder /app/.venv /app/.venv
+
+# Копирование исходного кода
+WORKDIR /app
+COPY --chown=appuser:appuser src/ ./src/
+
+# Создание директорий для библиотеки документов
+RUN mkdir -p /app/src/kirana/library/raw /app/src/kirana/library/processed && \
+    chown -R appuser:appuser /app/src/kirana/library
+
+# Активация виртуального окружения
+ENV PATH="/app/.venv/bin:$PATH"
+
+# Переключение на пользователя
+USER appuser
+
+# Переменные окружения
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH="/app/src:${PYTHONPATH}"
+
+# Ping всех воркеров (inspect active даёт 0 при пустой очереди и ломает healthcheck)
+HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 \
+    CMD celery -A kirana.tasks.app inspect ping -t 5 | grep -q pong || exit 1
+
+# Команда запуска
+CMD ["celery", "-A", "kirana.tasks.app", "worker", "--loglevel=info", "--concurrency=2"]
+

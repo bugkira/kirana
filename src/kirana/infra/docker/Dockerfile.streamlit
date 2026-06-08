@@ -1,0 +1,43 @@
+# Dockerfile для Streamlit веб-интерфейса Kirana
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Установка системных зависимостей
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Копируем только файлы зависимостей (для кэширования слоя зависимостей)
+COPY pyproject.toml poetry.lock ./
+
+# Установка Poetry (версия зафиксирована для воспроизводимости)
+RUN pip install --no-cache-dir poetry==1.8.3
+
+# Установка зависимостей из pyproject.toml + poetry.lock (все версии из lock)
+RUN --mount=type=cache,target=/root/.cache/pypoetry \
+    poetry config virtualenvs.create false && \
+    poetry config cache-dir /root/.cache/pypoetry && \
+    poetry install --only main --no-interaction --no-ansi
+
+# Копируем код приложения (этот слой будет пересобираться только при изменении кода)
+COPY src/ ./src/
+
+# Для импорта kirana.app при запуске streamlit_app.py
+ENV PYTHONPATH="/app/src:${PYTHONPATH}"
+
+# Создаем директории
+RUN mkdir -p /app/src/kirana/library/raw /app/src/kirana/library/processed
+
+# Порт Streamlit
+EXPOSE 8501
+
+# Healthcheck
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8501/_stcore/health || exit 1
+
+# Команда запуска (будет переопределена в docker-compose)
+CMD ["streamlit", "run", "src/kirana/streamlit_app.py", "--server.address=0.0.0.0"]
+

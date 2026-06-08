@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <title>Kirana — Обработка</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Source Sans Pro", sans-serif; background: #fafafa; color: #31333f; }
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar { width: 280px; background: #f0f2f6; padding: 1rem 1.25rem; border-right: 1px solid #e6e9ef; }
+    .sidebar h1 { font-size: 1.4rem; margin: 0 0 .25rem; }
+    .sidebar .nav { list-style: none; padding: 0; margin: 1rem 0; }
+    .sidebar .nav li { padding: .55rem .75rem; border-radius: .5rem; margin-bottom: .25rem; color: #555; }
+    .sidebar .nav li.active { background: #fff; font-weight: 600; color: #ff4b4b; }
+    .main { flex: 1; padding: 2rem 2.5rem; }
+    h2 { margin-top: 0; }
+    .card { background: #fff; border: 1px solid #e6e9ef; border-radius: .75rem; padding: 1.25rem; margin-bottom: 1rem; }
+    label { display: block; font-weight: 600; margin-bottom: .35rem; }
+    input, select { width: 100%; padding: .55rem .65rem; border: 1px solid #d6dae5; border-radius: .35rem; margin-bottom: 1rem; }
+    .upload { border: 2px dashed #c8ccd8; border-radius: .75rem; padding: 2rem; text-align: center; color: #666; margin-bottom: 1rem; }
+    .btn { background: #ff4b4b; color: #fff; border: none; border-radius: .35rem; padding: .65rem 1rem; font-weight: 600; }
+    .progress-wrap { margin-top: 1rem; }
+    .progress-bar { height: 12px; background: #e9ecef; border-radius: 999px; overflow: hidden; }
+    .progress-fill { width: 62%; height: 100%; background: linear-gradient(90deg, #ff4b4b, #ff8a65); }
+    .status { margin-top: .75rem; color: #555; }
+    .badge { display: inline-block; background: #fff3cd; color: #856404; padding: .2rem .55rem; border-radius: .35rem; font-size: .85rem; }
+    .mock-note { position: fixed; bottom: 8px; right: 12px; font-size: 11px; color: #999; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <h1>📚 Kirana</h1>
+      <p><strong>Система анализа документов</strong></p>
+      <ul class="nav">
+        <li>Dashboard</li>
+        <li>Чат</li>
+        <li class="active">Обработка</li>
+        <li>Документы</li>
+        <li>Поиск</li>
+      </ul>
+    </aside>
+    <main class="main">
+      <h2>📄 Обработка документов</h2>
+      <p>Загрузка FB2 и отслеживание статуса конвейера обработки.</p>
+      <div class="card">
+        <div class="upload">Перетащите FB2 или нажмите для выбора файла<br><small>pikovaya_dama.fb2 · 412 КБ</small></div>
+        <label>Размер чанка</label>
+        <input value="1000" readonly/>
+        <label>Перекрытие чанков</label>
+        <input value="200" readonly/>
+        <label>Стратегия чанкинга</label>
+        <select><option>recursive_character</option></select>
+        <button class="btn">Обработать документ</button>
+      </div>
+      <div class="card">
+        <h3>Текущая задача</h3>
+        <p><code>source_id:</code> a3f2…9c01 · <span class="badge">processing</span></p>
+        <div class="progress-wrap">
+          <div class="progress-bar"><div class="progress-fill"></div></div>
+          <div class="status">⏳ Векторизация и обогащение · шаг 4/7</div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div class="mock-note">mock · appendix D</div>
+</body>
+</html>

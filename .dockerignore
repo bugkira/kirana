@@ -1,0 +1,161 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Python
+__pycache__
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+pip-log.txt
+pip-delete-this-directory.txt
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.hypothesis/
+
+# Environments - КРИТИЧНО: исключаем все виртуальные окружения
+.env
+.env.local
+.venv
+.venv/
+**/.venv
+**/.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.python-version
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Documentation (except needed)
+*.md
+!README.md
+
+# Logs
+*.log
+logs/
+**/logs/
+*.log.*
+
+# Reports
+reports/
+coverage/
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Project specific
+docs/
+tests/
+.pre-commit-config.yaml
+.github/
+node_modules/
+
+# Data
+*.db
+*.sqlite
+*.sqlite3
+
+# Library files (большие файлы)
+src/kirana/library/raw/
+src/kirana/library/processed/
+
+# Временные файлы
+tmp/
+temp/
+*.tmp
+
+# Большие файлы и директории
+*.fb2
+*.epub
+*.pdf
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# Кэши и временные данные
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.tox/
+.hypothesis/
+
+# Jupyter notebooks
+*.ipynb
+.ipynb_checkpoints/
+
+# Model files (если они большие)
+*.bin
+*.pt
+*.pth
+*.h5
+*.ckpt
+models/
+checkpoints/
+
+# Data directories
+data/
+datasets/
+*.csv
+*.tsv
+*.json.gz
+*.parquet
+
+# Build artifacts
+*.whl
+*.tar.gz
+dist/
+build/
+*.egg-info/
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+.travis.yml
+.circleci/
+
+# Other
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

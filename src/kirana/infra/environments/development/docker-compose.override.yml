@@ -1,0 +1,34 @@
+# Development окружение - переопределения для локальной разработки
+# Используется автоматически при запуске docker-compose из корня проекта
+
+version: '3.8'
+
+services:
+  api:
+    environment:
+      API_RELOAD: "true"  # Автоперезагрузка при изменении кода
+      LOG_LEVEL: "DEBUG"
+      JSON_LOGS: "false"
+    volumes:
+      - ../../..:/app  # Монтирование исходного кода для hot-reload
+    command: uvicorn src.kirana.api.main:app --host 0.0.0.0 --port 8000 --reload
+
+  celery-worker:
+    environment:
+      LOG_LEVEL: "DEBUG"
+      JSON_LOGS: "false"
+    volumes:
+      - ../../..:/app  # Монтирование исходного кода
+
+
+
+
+
+
+
+
+
+
+
+
+

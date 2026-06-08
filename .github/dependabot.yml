@@ -1,0 +1,74 @@
+# Dependabot configuration для автоматического обновления зависимостей
+# https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+
+version: 2
+updates:
+  # Обновление Python зависимостей (Poetry)
+  # Dependabot использует pip ecosystem для Poetry проектов
+  - package-ecosystem: "pip"
+    directory: "/"
+    # Указываем файл зависимостей
+    versioning-strategy: "increase"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "maxwell"
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    # Игнорируем major обновления для критичных зависимостей
+    ignore:
+      - dependency-name: "fastapi"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "pydantic"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "sqlalchemy"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "celery"
+        update-types: ["version-update:semver-major"]
+    # Группируем обновления для уменьшения количества PR
+    groups:
+      dev-dependencies:
+        patterns:
+          - "pytest*"
+          - "black"
+          - "ruff"
+          - "mypy"
+      monitoring:
+        patterns:
+          - "prometheus*"
+          - "opentelemetry*"
+      langchain:
+        patterns:
+          - "langchain*"
+
+  # Обновление Docker образов
+  - package-ecosystem: "docker"
+    directory: "/src/kirana/infra/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 3
+    reviewers:
+      - "maxwell"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    # Игнорируем major обновления для критичных образов
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "elasticsearch"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major"]

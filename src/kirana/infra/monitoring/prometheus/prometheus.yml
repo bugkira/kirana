@@ -1,0 +1,105 @@
+# Prometheus configuration для Kirana
+# Собирает метрики из всех сервисов
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'kirana'
+    environment: 'development'
+
+# Правила алертинга
+rule_files:
+  - alerts.yml
+
+# Конфигурация scrape targets
+scrape_configs:
+  # ============================================================================
+  # FastAPI приложение (метрики на /metrics)
+  # ============================================================================
+  - job_name: 'kirana-api'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['api:8000']
+        labels:
+          service: 'api'
+          component: 'application'
+
+  # ============================================================================
+  # PostgreSQL метрики
+  # ============================================================================
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels:
+          service: 'postgres'
+          component: 'database'
+
+  # ============================================================================
+  # Redis метрики
+  # ============================================================================
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+        labels:
+          service: 'redis'
+          component: 'cache'
+
+  # ============================================================================
+  # Elasticsearch метрики
+  # ============================================================================
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch-exporter:9114']
+        labels:
+          service: 'elasticsearch'
+          component: 'search'
+
+  # ============================================================================
+  # RabbitMQ метрики
+  # ============================================================================
+  - job_name: 'rabbitmq'
+    static_configs:
+      - targets: ['rabbitmq-exporter:9419']
+        labels:
+          service: 'rabbitmq'
+          component: 'broker'
+
+  # ============================================================================
+  # Node Exporter - метрики хоста (CPU, память, диск)
+  # ============================================================================
+  - job_name: 'node'
+    static_configs:
+      - targets: ['node-exporter:9100']
+        labels:
+          service: 'node'
+          component: 'host'
+
+  # ============================================================================
+  # cAdvisor - метрики контейнеров Docker (CPU, память, диск, сеть)
+  # ============================================================================
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+        labels:
+          service: 'cadvisor'
+          component: 'containers'
+
+  # ============================================================================
+  # Qdrant метрики
+  # ============================================================================
+  # Примечание: Qdrant не имеет встроенного Prometheus экспортера
+  # Доступность можно проверять через health endpoint в health check
+  # Для полноценных метрик нужен кастомный экспортер или использование
+  # Qdrant HTTP API для получения статистики коллекций
+
+  # ============================================================================
+  # Prometheus сам себя
+  # ============================================================================
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'prometheus'
+          component: 'monitoring'
+

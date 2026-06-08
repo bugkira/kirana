@@ -1,0 +1,229 @@
+# Prometheus Alerting Rules для Kirana
+# Правила алертинга для мониторинга критических метрик
+
+groups:
+  - name: kirana_api
+    interval: 30s
+    rules:
+      # API недоступен
+      - alert: APIDown
+        expr: up{job="kirana-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          summary: "API недоступен"
+          description: "API сервис не отвечает более 1 минуты"
+
+      # Высокий уровень ошибок API
+      - alert: HighAPIErrorRate
+        expr: |
+          rate(kirana_api_requests_total{status_code=~"5.."}[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: "Высокий уровень ошибок API"
+          description: "Более 10% запросов возвращают ошибки 5xx за последние 5 минут"
+
+      # Медленный ответ API
+      - alert: SlowAPIResponse
+        expr: |
+          histogram_quantile(0.95, rate(kirana_api_request_duration_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          service: api
+        annotations:
+          summary: "Медленный ответ API"
+          description: "95-й перцентиль времени ответа API превышает 2 секунды"
+
+  - name: kirana_celery
+    interval: 30s
+    rules:
+      # Celery worker недоступен
+      - alert: CeleryWorkerDown
+        expr: kirana_celery_workers_active == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: celery
+        annotations:
+          summary: "Celery worker недоступен"
+          description: "Нет активных Celery workers более 2 минут"
+
+      # Высокий уровень ошибок задач
+      - alert: HighCeleryTaskFailureRate
+        expr: |
+          rate(kirana_celery_tasks_total{status="failure"}[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: celery
+        annotations:
+          summary: "Высокий уровень ошибок Celery задач"
+          description: "Более 10% задач завершаются с ошибкой за последние 5 минут"
+
+      # Долгие задачи
+      - alert: LongRunningCeleryTasks
+        expr: |
+          histogram_quantile(0.95, rate(kirana_celery_task_duration_seconds_bucket[5m])) > 600
+        for: 10m
+        labels:
+          severity: warning
+          service: celery
+        annotations:
+          summary: "Долгие Celery задачи"
+          description: "95-й перцентиль времени выполнения задач превышает 10 минут"
+
+      # Накопление задач в очереди
+      - alert: CeleryQueueBacklog
+        expr: |
+          rabbitmq_queue_messages_ready{queue=~"celery.*"} > 100
+        for: 5m
+        labels:
+          severity: warning
+          service: celery
+        annotations:
+          summary: "Накопление задач в очереди Celery"
+          description: "В очереди Celery накопилось более 100 необработанных задач"
+
+  - name: kirana_database
+    interval: 30s
+    rules:
+      # PostgreSQL недоступен
+      - alert: PostgreSQLDown
+        expr: up{job="postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "PostgreSQL недоступен"
+          description: "PostgreSQL экспортер не отвечает более 1 минуты"
+
+      # Много подключений к PostgreSQL
+      - alert: HighPostgreSQLConnections
+        expr: |
+          pg_stat_database_numbackends{datname="db"} > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: "Высокое количество подключений к PostgreSQL"
+          description: "Количество активных подключений к PostgreSQL превышает 80"
+
+      # Elasticsearch недоступен
+      - alert: ElasticsearchDown
+        expr: up{job="elasticsearch"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: elasticsearch
+        annotations:
+          summary: "Elasticsearch недоступен"
+          description: "Elasticsearch экспортер не отвечает более 1 минуты"
+
+      # Redis недоступен
+      - alert: RedisDown
+        expr: up{job="redis"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: redis
+        annotations:
+          summary: "Redis недоступен"
+          description: "Redis экспортер не отвечает более 1 минуты"
+
+      # Высокое использование памяти Redis
+      - alert: HighRedisMemoryUsage
+        expr: |
+          redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          service: redis
+        annotations:
+          summary: "Высокое использование памяти Redis"
+          description: "Использование памяти Redis превышает 90%"
+
+  - name: kirana_rabbitmq
+    interval: 30s
+    rules:
+      # RabbitMQ недоступен
+      - alert: RabbitMQDown
+        expr: up{job="rabbitmq"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: rabbitmq
+        annotations:
+          summary: "RabbitMQ недоступен"
+          description: "RabbitMQ экспортер не отвечает более 1 минуты"
+
+      # Высокое использование памяти RabbitMQ
+      - alert: HighRabbitMQMemoryUsage
+        expr: |
+          rabbitmq_node_mem_used / rabbitmq_node_mem_limit > 0.9
+        for: 5m
+        labels:
+          severity: warning
+          service: rabbitmq
+        annotations:
+          summary: "Высокое использование памяти RabbitMQ"
+          description: "Использование памяти RabbitMQ превышает 90%"
+
+      # Много сообщений в очереди
+      - alert: HighRabbitMQQueueLength
+        expr: |
+          rabbitmq_queue_messages_ready > 1000
+        for: 5m
+        labels:
+          severity: warning
+          service: rabbitmq
+        annotations:
+          summary: "Высокое количество сообщений в очереди RabbitMQ"
+          description: "В очереди RabbitMQ накопилось более 1000 сообщений"
+
+  - name: kirana_processing
+    interval: 30s
+    rules:
+      # Много документов в обработке
+      - alert: HighActiveDocuments
+        expr: |
+          kirana_active_documents > 10
+        for: 10m
+        labels:
+          severity: warning
+          service: processing
+        annotations:
+          summary: "Много документов в обработке"
+          description: "Более 10 документов находятся в обработке более 10 минут"
+
+      # Высокий уровень ошибок обработки
+      - alert: HighProcessingFailureRate
+        expr: |
+          rate(kirana_processing_requests_total{status="failed"}[5m]) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          service: processing
+        annotations:
+          summary: "Высокий уровень ошибок обработки документов"
+          description: "Более 20% запросов на обработку завершаются с ошибкой"
+
+      # Долгая обработка документов
+      - alert: LongDocumentProcessing
+        expr: |
+          histogram_quantile(0.95, rate(kirana_processing_duration_seconds_bucket[5m])) > 300
+        for: 10m
+        labels:
+          severity: warning
+          service: processing
+        annotations:
+          summary: "Долгая обработка документов"
+          description: "95-й перцентиль времени обработки документов превышает 5 минут"
+

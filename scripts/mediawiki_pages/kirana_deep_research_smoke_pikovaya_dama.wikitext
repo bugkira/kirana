@@ -1,0 +1,50 @@
+'''Kirana''' — страница стенда: проверка режима '''Deep Research''' по обработанному тексту «Пиковой дамы» (FB2). Содержимое синхронизируется из репозитория; при смене БД обновите UUID документа в примерах.
+
+== Цель ==
+* Убедиться, что конвейер RAG + Deep Research отвечает по корпусу одного произведения.
+* Зафиксировать параметры запроса (фильтр по <code>source_id</code>, опции синтеза).
+
+== Что на стенде ==
+* Исходник: <code>pushkin_pik_dama.fb2</code> (контейнерный путь обычно <code>/app/src/kirana/library/raw/pushkin_pik_dama.fb2</code>).
+* Идентификатор обработанного документа (пример с рабочего стенда): <code>ea8c36b9-0c21-4fb9-911a-b5f06eb80bbe</code>. После пересоздания БД возьмите актуальный UUID из API <code>/api/v1/documents/</code>.
+* Режим API: <code>POST /api/v1/rag/query</code>, поле <code>"mode": "deep_research"</code>.
+
+== Пример запроса (из контейнера API) ==
+<pre>
+curl -sS -X POST "http://127.0.0.1:8000/api/v1/rag/query" \
+  -H "Content-Type: application/json" \
+  --max-time 900 \
+  -d '{
+    "query": "Кратко: мотивы и символика карты и рока в «Пиковой даме».",
+    "mode": "deep_research",
+    "top_k": 8,
+    "filter_metadata": {"source_id": "ea8c36b9-0c21-4fb9-911a-b5f06eb80bbe"},
+    "deep_research_trace_level": "light"
+  }'
+</pre>
+
+Опционально — синтез в духе «фундаментальных механик» (см. бриф в репозитории <code>architecture/world_model/MECHANICS_PILE_DEEP_RESEARCH_BRIEF.md</code>):
+
+<pre>
+curl -sS -X POST "http://127.0.0.1:8000/api/v1/rag/query" \
+  -H "Content-Type: application/json" \
+  --max-time 900 \
+  -d '{
+    "query": "Как в тексте связаны азарт, деньги и рок?",
+    "mode": "deep_research",
+    "top_k": 8,
+    "filter_metadata": {"source_id": "ea8c36b9-0c21-4fb9-911a-b5f06eb80bbe"},
+    "deep_research_trace_level": "none",
+    "deep_research_options": {"synthesis": "mechanics_fundamentals"}
+  }'
+</pre>
+
+== Наблюдения (smoke) ==
+* Оба вызова завершались HTTP 200 за порядка 2–3 минут на указанном стенде (модель и флаги RAG см. <code>.env</code> проекта).
+* Число источников в ответе невелико: это нормально для узкого фильтра по одному <code>source_id</code>.
+
+== Связанные материалы ==
+* Документация локальной вики: <code>docs/infra/mediawiki_local.md</code>.
+* Публикация персонажей из черновиков: <code>scripts/publish_fandom_wiki_to_mediawiki.py</code>.
+
+[[Category:Kirana stand]]

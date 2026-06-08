@@ -1,0 +1,16 @@
+# Example remotes for Kirana (copy values into local git config after init).
+#
+#   ./scripts/git_init_github.sh
+#   # or manually:
+#   git config --local remote.origin.url https://github.com/YOUR_USER/kirana.git
+#   git config --local remote.origin.pushurl https://github.com/YOUR_USER/kirana.git
+#   git config --local core.hooksPath .githooks
+#
+# pre-push hook (.githooks/pre-push) blocks URLs matching:
+#   ptsecurity, positive.tech, gitlab.*, git.pt, *.internal, corp.*, corporate.*, stash.*, bitbucket.pt
+#
+# Do NOT add corporate GitLab as origin or pushurl on this machine.
+
+[remote "origin"]
+	url = https://github.com/YOUR_USER/kirana.git
+	pushurl = https://github.com/YOUR_USER/kirana.git

@@ -1,0 +1,471 @@
+[tool.poetry]
+name = "kirana"
+version = "0.1.0"
+description = "QA System - Интеллектуальная система для глубокого анализа книг"
+authors = ["Daniil Sereda <marvolo04@mail.ru>"]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.10"
+fastapi = "^0.115.12"
+uvicorn = "^0.34.1"
+slowapi = "^0.1.9"
+httpx = "^0.28.1"
+asyncpg = "^0.30.0"
+qdrant-client = "^1.13.3"
+celery = "^5.5.1"
+redis = "^5.2.1"
+loguru = "^0.7.3"
+sentry-sdk = {extras = ["celery", "fastapi"], version = "^2.26.1"}
+pydantic = "^2.8.0"
+pydantic-settings = "^2.8.1"
+pydantic-core = "^2.41.0"
+python-dotenv = "^1.1.0"
+sqlalchemy = {extras = ["asyncio"], version = "^2.0.40"}
+transformers = "^4.51.3"
+torch = "^2.6.0"
+gliner = "^0.1.0"
+FlagEmbedding = "^1.3.3"
+numpy = "^2.2.4"
+psutil = "^5.9.0"
+nltk = "^3.9.1"
+spacy = "^3.7.5"
+typing-extensions = "^4.13.2"
+elasticsearch = {version = "^8.0.0", extras = ["async"]}
+langdetect = "^1.0.9"
+pypdf2 = "^3.0.1"
+defusedxml = "^0.7.1"
+lxml = "^5.4.0"
+tiktoken = "^0.9.0"
+langchain = "^1.0.0"
+langchain-community = "^0.3.0"
+langchain-core = "^1.0.0"
+langchain-openai = "^1.0.0"
+langchain-text-splitters = "^0.3.0"
+tenacity = "^8.2.3"
+prometheus-client = "^0.20.0"
+structlog = "^24.1.0"
+opentelemetry-api = "^1.39.0"
+opentelemetry-sdk = "^1.39.0"
+opentelemetry-instrumentation-fastapi = "^0.60b1"
+opentelemetry-instrumentation-sqlalchemy = "^0.60b1"
+opentelemetry-instrumentation-requests = "^0.60b1"
+opentelemetry-exporter-otlp-proto-grpc = "^1.39.0"
+streamlit = "^1.40.0"
+streamlit-option-menu = "^0.3.12"
+requests = "^2.32.3"
+alembic = "^1.15.2"
+pandas = ">=2.2,<3"
+rapidfuzz = "^3.0.0"
+nest-asyncio = "^1.6.0"
+pymorphy3 = "^2.0.6"
+natasha = "^1.6.0"
+razdel = "^0.5.0"
+pyahocorasick = "^2.3.0"
+scikit-learn = "^1.5.0"
+sentence-transformers = ">=3.4.0"
+spylls = "^0.1.7"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3.5"
+pytest-asyncio = "^0.26.0"
+flower = "^2.0.1"
+# Документация
+mkdocs = "^1.6.0"
+mkdocs-material = "^9.5.0"
+mkdocs-git-revision-date-localized-plugin = "^1.2.0"
+mkdocs-minify-plugin = "^0.7.0"
+pymdown-extensions = "^10.0.0"
+celery-types = "^0.24.0"
+
+[tool.poetry.group.evaluation.dependencies]
+# Опционально: DeepEval + MLflow для autonomous_eval/run_kirana_deepeval.py
+deepeval = "^3.6.0"
+mlflow = "^3.6.0"
+tqdm = "^4.67.1"
+bert-score = "^0.3.13"
+
+[tool.poetry.group.pre-hook.dependencies]
+# === Инструменты для pre-commit хуков ===
+# Ruff заменяет black, isort, pyupgrade и десятки плагинов flake8
+ruff = "^0.4.4"
+# Wemake - строгий линтер архитектуры, работает через flake8
+wemake-python-styleguide = "^0.19.1"
+# Статическая типизация
+mypy = "^1.7.0"
+# Анализ цикломатической сложности
+radon = "^6.0.1"
+
+# Утилиты для pre-commit и версионирования
+pre-commit = "^4.5.0"
+commitizen = "^4.9.1"
+flake8 = "^7.3.0"
+flake8-pyproject = "^1.2.3"
+deptry = "^0.23.1"
+pylint = "^4.0.2"
+
+# Дополнительные инструменты качества кода
+refurb = "^2.2.0"
+interrogate = "^1.7.0"
+vulture = "^2.14"
+detect-secrets = "^1.5.0"
+cohesion = "^1.2.0"
+docformatter = "^1.7.5"
+flake8-adjustable-complexity = "^0.0.6"
+flake8-cognitive-complexity = "^0.1.0"
+flake8-expression-complexity = "^0.0.11"
+flake8-functions = "^0.0.8"
+flake8-grug = {git = "https://github.com/0xE111/flake8-grug.git", rev = "master"}
+flake8-pytest-style = "^2.2.0"
+darglint = "^1.8.1"
+flake8-fastapi = "^0.7.0"
+flake8-eradicate = "^1.5.0"
+bandit = {version = "^1.8.6", extras = ["toml"]}
+tomli = "^2.3.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+
+# ===============================================================
+# ===         Конфигурация инструментов качества кода         ===
+# ===============================================================
+
+[tool.ruff]
+src = ["src/kirana"]
+line-length = 100
+target-version = "py311"
+exclude = [
+    ".venv",
+    "**/.venv",
+    "**/venv",
+    "**/__pycache__",
+    "migrations",
+    ".ruff_cache",
+    "dist",
+    "build",
+    "**/node_modules",
+    "**/.git",
+    "**/poetry.lock",
+    "**/pyproject.toml",
+    "**/tests",
+]
+
+[tool.ruff.format]
+# Эта секция заменяет [tool.black]
+quote-style = "double"
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = [
+    "ALL", # Включаем все правила Ruff для максимального покрытия
+]
+ignore = [
+    "D",      # Отключаем правила docstrings в Ruff, если не готовы их писать везде
+    "ANN",    # Отключаем базовые правила аннотаций, полагаемся на mypy
+    "S101",   # Разрешаем assert в тестах
+    "E501",   # Длину строки контролирует `ruff format`
+    # COM812 не игнорируем — trailing commas (совпадает с flake8 C812/C815/C816)
+    "RUF001", # Отвали, я русский
+    "RUF002", # Отвали, я русский
+    "RUF003", # Отвали, я русский
+]
+
+[tool.ruff.lint.pylint]
+max-args = 8 # PLR0913: аргументов в определении функции (было 5)
+max-returns = 4 # Контроль return'ов
+max-branches = 8 # Контроль ветвлений (if/elif/else/for...)
+max-statements = 50 # Контроль общего числа инструкций в функции
+
+[tool.ruff.lint.flake8-quotes]
+inline-quotes = "double"
+multiline-quotes = "double"
+docstring-quotes = "double"
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]
+"autonomous_eval/*.py" = ["INP001", "T201"]
+"scripts/*.py" = ["T201", "PLR0912", "EXE001", "S603"]
+"scripts/publish_fandom_wiki_to_mediawiki.py" = ["E402"]
+"scripts/stand_snapshot.py" = ["S310", "S108", "S607", "PLR2004"]
+"architecture/data_processing/IN_PROGRESS_author_lexicon/*.py" = ["T201", "PLR0912", "C901", "EXE001"]
+"src/kirana/glossary/cold.py" = ["PLR0912", "C901", "TCH002", "TCH003"]
+"src/kirana/glossary/llm_batch.py" = ["PLR0912", "C901"]
+"src/kirana/glossary/text_source.py" = ["TCH001"]
+"src/kirana/tools/glossary_*.py" = ["T201", "EXE001"]
+"src/kirana/tools/export_document_ner_mentions.py" = ["EXE001"]
+"src/kirana/tools/proper_name_candidates.py" = ["EXE001"]
+"src/kirana/processing/pipeline.py" = ["C901", "PLR0912"]
+"tests/**/*.py" = ["S101", "ARG001", "PLR2004", "SLF001"]
+"src/kirana/tests/**/*.py" = ["ARG001", "PLR2004", "SLF001", "PT018"]
+"src/kirana/evaluation/**/*.py" = [
+    "TRY004",
+    "PLR2004",
+    "S311",
+    "TCH001",
+    "TCH002",
+    "TCH003",
+    "PLW0603",
+    "TRY300",
+    "BLE001",
+    "PLR0912",
+    "PLR0915",
+    "C901",
+    "UP012",
+    "UP007",
+    "DTZ005",
+    "PTH113",
+    "PTH120",
+    "PTH100",
+    "PTH103",
+    "PTH123",
+    "SIM102",
+    "ARG002",
+    "PLR0913",
+    "TRY301",
+    "TRY003",
+    "EM101",
+    "UP038",
+]
+"src/kirana/mediawiki/client.py" = ["TRY003", "EM101", "EM102", "TCH002"]
+"src/kirana/mediawiki/wikitext.py" = ["TCH001", "PERF401"]
+
+[tool.ruff.lint.isort]
+# Эта секция заменяет [tool.isort]
+known-first-party = ["agent", "tools", "ui"]
+section-order = ["future", "standard-library", "third-party", "first-party", "local-folder"]
+
+# ===============================================================
+# ===         Конфигурация Flake8 + Wemake Styleguide         ===
+# ===============================================================
+
+[tool.flake8]
+# Это секция для wemake-python-styleguide. Она запускается через flake8.
+statistics = true
+max-line-length = 100
+# САМОЕ ВАЖНОЕ: отключаем все правила, которые уже проверяет Ruff, чтобы избежать конфликтов.
+# E/W/F - pycodestyle/pyflakes, I - isort, B - bugbear, D - pydocstyle, SIM - simplify, UP - pyupgrade и т.д.
+ignore = "E, W, F, I, B, D, SIM, UP, T20, C901, S, PIE, Q"
+exclude = [
+    ".venv",
+    "**/.venv",
+    "**/venv",
+    ".git",
+    "**/__pycache__",
+    ".ruff_cache",
+    "**/migrations",
+    "**/node_modules",
+    "**/poetry.lock",
+    "**/pyproject.toml",
+    "**/tests",
+]
+per-file-ignores = [
+    "scripts/*.py: WPS421", # Разрешаем `print` в скриптах
+    "tests/*.py: WPS218, WPS432", # Ослабляем правила для тестов
+]
+# Настройки для flake8-adjustable-complexity
+max-adjustable-complexity = 15
+
+# Настройки для flake8-cognitive-complexity
+max-cognitive-complexity = 10
+
+# Настройки для flake8-expression-complexity
+max-expression-complexity = 7
+
+# Настройки для flake8-functions (синхронизировано с [tool.ruff.lint.pylint])
+max-function-args = 8      # как Ruff: max-args = 8
+max-function-locals = 15
+max-function-returns = 4  # как Ruff: max-returns = 4
+
+
+# ===============================================================
+# ===             Конфигурация Pylint (глубокий анализ)        ===
+# ===============================================================
+
+[tool.pylint."MAIN"]
+# Указываем Pylint'у работать с вашими исходниками
+py-version = "3.11"
+init-hook = """
+import sys; sys.path.append('src/kirana')
+"""
+extension-pkg-allow-list = ["dependency_injector"]
+# Отключаем все, что уже проверяется Ruff и Wemake
+disable = [
+    # --- Форматирование и стиль (покрывается Ruff format и lint) ---
+    "line-too-long",          # C0301: Длина строки контролируется `ruff format`
+    "trailing-whitespace",    # W0311, W0312: Удаляется `ruff format`
+    "missing-module-docstring", # C0114: Покрывается `interrogate`
+    "missing-class-docstring",  # C0115: Покрывается `interrogate`
+    "missing-function-docstring",# C0116: Покрывается `interrogate`
+    "invalid-name",           # C0103: Часто субъективно, можно оставить Ruff для более простых случаев
+    "bad-indentation",        # W0311: Контролируется `ruff format`
+    "trailing-newlines",      # C0305: Контролируется `pre-commit-hooks`
+    "multiple-imports",       # C0410: Покрывается `ruff lint.isort`
+    "wrong-import-order",     # C0411: Покрывается `ruff lint.isort`
+    "wrong-import-position",  # C0413: Покрывается `ruff lint.isort`
+    "unnecessary-semicolon",  # W0301: Покрывается Ruff
+
+    # --- Упрощения и рефакторинг (покрывается Ruff `simplify`, `refurb`) ---
+    "superfluous-parens",      # C0325: Покрывается `ruff format`
+    "consider-using-f-string", # W1309: Покрывается Ruff
+
+    # --- Отключения, которые могут конфликтовать с FastAPI / Pydantic ---
+    "no-self-argument",       # E0213: Pydantic валидаторы
+    "no-name-in-module",      # E0611: Часто ложно срабатывает на динамических библиотеках
+
+    # --- Субъективные и спорные правила Wemake Styleguide ---
+    # Wemake уже делает более строгую проверку сложности, поэтому дубликаты не нужны.
+    "too-many-arguments",     # R0913
+    "too-many-locals",        # R0914
+    "too-many-statements",    # R0915
+    "too-many-branches",      # R0912
+    "too-many-return-statements", # R0911
+
+    # --- R0903: too-few-public-methods — отключено по архитектурному решению ---
+    # Базовые классы, Protocol, ORM/dataclass-модели и контейнеры часто имеют 0–1
+    # публичный метод; правило противоречит полиморфизму и DI (см. architecture/project/IN_PROGRESS_lint/pylint_public_funcs.md).
+    "too-few-public-methods", # R0903
+]
+
+# Что мы ХОТИМ, чтобы Pylint проверял (его сильные стороны):
+# - design: Поиск плохих дизайнерских решений (например, R0902: too-many-instance-attributes)
+# - potential bugs: Поиск вероятных ошибок (например, E1120: no-value-for-parameter)
+# - unused code: Проверка неиспользуемых импортов/переменных (глубже, чем у ruff)
+
+# Настраиваем пороги сложности (синхронизировано с [tool.ruff.lint.pylint])
+max-args = 8
+max-locals = 15
+max-statements = 50
+max-branches = 12
+max-attributes = 10 # Отлично для проверки SRP (Принцип единственной ответственности)
+
+[tool.pylint.design]
+# R0917: порог позиционных аргументов — как в Ruff (max-args = 8)
+max-positional-arguments = 8
+
+# ===============================================================
+# ===                  Прочие конфигурации                    ===
+# ===============================================================
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+packages = ["kirana"]
+strict = true
+exclude = [
+    "^test_project/",  # Исключаем корневой test_project (дубликат src/test_project)
+    "^.*/.venv/",
+    "^.*/venv/",
+    "^.*/migrations/",
+    "^.*/__pycache__/",
+    "^kirana\\.tests",  # Не проверяем тесты (модуль)
+    ".*/tests/.*",      # Не проверяем тесты (путь к файлу)
+]
+[[tool.mypy.overrides]]
+module = [
+    "langchain.*", "langchain_openai.*", "langchain_core.*", "langchain_community.*",
+    "langchain_chroma.*", "langchain_huggingface.*", "chromadb.*", "sentence_transformers.*",
+    "structlog.*", "rich.*", "dependency_injector.*",
+    "torch.*",  # PyTorch - часто нет стабов или они неполные
+    "transformers.*",  # HuggingFace transformers - часто нет стабов
+    "FlagEmbedding.*", "FlagEmbedding",  # нет py.typed
+    "gliner.*", "gliner",  # нет py.typed
+    "streamlit_option_menu.*", "streamlit_option_menu",  # нет py.typed
+    "nest_asyncio",  # нет стабов
+    "celery", "celery.*",  # нет стабов
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+    "sqlalchemy",
+    "sqlalchemy.*",
+    "sqlalchemy.dialects",
+    "sqlalchemy.dialects.*",
+    "sqlalchemy.orm",
+    "sqlalchemy.orm.*",
+]
+ignore_missing_imports = true
+
+[tool.deptry]
+known_first_party = ["kirana"]
+# DEP004: pytest/httpx в тестах и скриптах — это dev-зависимости по замыслу, не переносим в main
+ignore = ["DEP004"]
+# DEP002: пакеты не импортируются напрямую (uvicorn — CLI, asyncpg — в URL, sentry — конфиг,
+# numpy/psutil/nltk/spacy — транзитивно или опционально), но нужны в рантайме
+[tool.deptry.per_rule_ignores]
+DEP002 = [
+    "uvicorn",
+    "slowapi",
+    "asyncpg",
+    "loguru",
+    "sentry-sdk",
+    "python-dotenv",
+    "numpy",
+    "psutil",
+    "nltk",
+    "spacy",
+    "typing-extensions",
+    "langdetect",
+    "pypdf2",
+    "lxml",
+    "langchain-community",
+    "pandas",
+]
+# Чтобы deptry не выводил "Assuming ... nest_asyncio"
+[tool.deptry.package_module_name_map]
+nest-asyncio = "nest_asyncio"
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = ["--strict-markers"]
+testpaths = ["src/kirana/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+pythonpath = ["src"]
+markers = [
+    "integration: интеграционные тесты, требующие запущенных сервисов",
+    "unit: unit-тесты с моками (быстрые)",
+    "slow: медленные тесты (можно пропускать)",
+    "asyncio: асинхронные тесты",
+    "skip_db_setup: пропустить создание/удаление таблиц БД",
+]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv", "**/.venv", "**/venv", "**/migrations", "**/__pycache__"]
+skips = ["B101"]
+
+[tool.vulture]
+paths = ["src/kirana"]
+min_confidence = 80
+exclude = [".venv", "**/.venv", "**/venv", "migrations", "**/migrations", "__pycache__", "**/__pycache__"]
+# cls — первый аргумент classmethod/альтернативное имя self в __new__; не мёртвый код
+ignore_names = ["cls"]
+
+[tool.interrogate]
+paths = ["src/kirana"]
+# Исключаем миграции (Alembic) и тесты — не требуют docstring-покрытия
+exclude = ["migrations", "**/migrations", "tests", "**/tests", "setup.py", ".venv", "**/venv"]
+ignore-init-method = true
+ignore-init-module = true
+ignore-private = true
+ignore-magic = true
+ignore-semiprivate = true
+ignore-property-decorators = true
+ignore-module = false
+ignore-nested-functions = true
+ignore-nested-classes = true
+fail-under = 80
+verbose = 2
+
+[tool.refurb]
+# Refurb использует конфигурацию через pyproject.toml
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version = "0.1.0"
+# Обновляем версию прямо в pyproject.toml
+version_files = ["pyproject.toml:version"]

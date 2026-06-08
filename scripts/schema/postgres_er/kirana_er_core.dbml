@@ -1,0 +1,85 @@
+// Ядро схемы Kirana для приложения В (ER) — без wiki/глоссария/онтологии
+// https://dbdiagram.io
+
+Table source_documents {
+  source_id uuid [pk]
+  filepath text [not null]
+  processing_status varchar
+  pipeline_stage varchar
+}
+
+Table processed_documents {
+  processed_doc_id uuid [pk]
+  source_id uuid [not null]
+  title text
+  authors text[]
+  raw_metadata jsonb
+}
+
+Table structural_units {
+  unit_id uuid [pk]
+  processed_doc_id uuid [not null]
+  parent_unit_id uuid
+  unit_type varchar [not null]
+  sequence_order int [not null]
+  title text
+}
+
+Table chunks {
+  chunk_id uuid [pk]
+  unit_id uuid [not null]
+  processed_doc_id uuid [not null]
+  sequence_order_in_unit int [not null]
+  token_count int
+}
+
+Table entities {
+  entity_id uuid [pk]
+  processed_doc_id uuid [not null]
+  canonical_name text [not null]
+  entity_type varchar [not null]
+  aliases jsonb
+  first_mention_chunk_id uuid
+}
+
+Table named_entity_mentions {
+  mention_id uuid [pk]
+  chunk_id uuid [not null]
+  entity_id uuid
+  entity_text text [not null]
+  entity_type varchar [not null]
+  start_offset_in_chunk int
+  end_offset_in_chunk int
+}
+
+Table entity_relations {
+  relation_id uuid [pk]
+  processed_doc_id uuid [not null]
+  subject_entity_id uuid [not null]
+  object_entity_id uuid [not null]
+  predicate_text text [not null]
+  evidence_chunk_ids uuid[]
+  source varchar [not null]
+}
+
+Table internal_links {
+  link_id uuid [pk]
+  source_chunk_id uuid [not null]
+  target_chunk_id uuid [not null]
+  link_type varchar
+}
+
+Ref: processed_documents.source_id > source_documents.source_id
+Ref: structural_units.processed_doc_id > processed_documents.processed_doc_id
+Ref: structural_units.parent_unit_id > structural_units.unit_id
+Ref: chunks.unit_id > structural_units.unit_id
+Ref: chunks.processed_doc_id > processed_documents.processed_doc_id
+Ref: entities.processed_doc_id > processed_documents.processed_doc_id
+Ref: entities.first_mention_chunk_id > chunks.chunk_id
+Ref: named_entity_mentions.chunk_id > chunks.chunk_id
+Ref: named_entity_mentions.entity_id > entities.entity_id
+Ref: entity_relations.processed_doc_id > processed_documents.processed_doc_id
+Ref: entity_relations.subject_entity_id > entities.entity_id
+Ref: entity_relations.object_entity_id > entities.entity_id
+Ref: internal_links.source_chunk_id > chunks.chunk_id
+Ref: internal_links.target_chunk_id > chunks.chunk_id

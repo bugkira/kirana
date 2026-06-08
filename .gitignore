@@ -1,0 +1,104 @@
+# Logs
+logs/
+**/logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+.venv_dp/
+venv/
+venv_dp/
+ENV/
+env/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# IDE / editor tooling
+.vscode/
+.idea/
+.cursor/
+.opencode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Локальные снимки стенда (PG/манifestы; не коммитить)
+stand-backups/
+
+# Локальный кэш скриптов (NER без PG, черновики экспериментов)
+local_cache/
+
+# PoC холодного словаря авторской лексики (json/md отчёты)
+architecture/data_processing/IN_PROGRESS_author_lexicon/cold_runs/
+
+# Project specific
+reports/
+*.fb2
+!tests/fixtures/mvp_golden.fb2
+
+# MkDocs build output
+site/
+
+# Environment variables and secrets
+.env
+.env.local
+.env.*.local
+*.env
+!mvp.env.example
+!scripts/eval/.env.evaluation.example
+secrets/
+*.secret
+
+# ML experiment tracking (local only)
+mlruns/
+mlflow.db
+.deepeval/
+
+# Eval: no artifacts in submission GitHub
+autonomous_eval/
+**/eval_output/
+**/eval_outputs/
+**/eval_runs/
+merged_eval_*/
+fmr_eval_*/
+dr_vs_rag*
+**/pipeline_evaluation_results*.json
+**/pipeline_evaluation_results_rrf*.json
+**/*_eval_summary*.json
+**/*_metrics*.csv
+!src/kirana/tests/**
+
+# Eval sidecar dumps (regenerate locally)
+lightrag_*.graphml
+lightrag_kv_*.json
+lightrag_chunk_alignment_*.json
+ner_mentions.json
+
+# Library: demo corpus + runtime outputs (place locally — see README.md)
+src/kirana/library/
+
+# Архивы исходников (дублируют src/)
+kirana.zip
+*.zip
+!_external/**/*.zip
+
+# Large local JSON/CSV eval dumps
+**/deepeval*.json
+**/rag_deepeval*/
+**/deep_research_traces/
+
+# Root clutter (phase 4)
+exports/
+demo_test.txt
+*.code-workspace
+notebooks/

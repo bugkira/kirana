@@ -1,0 +1,20 @@
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/*.pyd
+.Python
+.venv
+env/
+venv/
+.git
+.gitignore
+.dockerignore
+README.md # Пример: README не нужен внутри образа
+Makefile # Если будете использовать
+# Добавьте специфичные для IDE/ОС папки
+.vscode/
+.idea/
+.DS_Store
+# Локальные данные
+data/
+logs/

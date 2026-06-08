@@ -1,0 +1,137 @@
+site_name: Kirana Documentation
+site_description: Интеллектуальная система для глубокого анализа книг
+site_author: Kirana Team
+site_url: https://your-domain.com/docs
+
+# Репозиторий
+repo_name: kirana
+repo_url: https://github.com/your-org/kirana
+edit_uri: edit/main/docs/
+
+# Тема Material for MkDocs
+theme:
+  name: material
+  palette:
+    # Светлая тема
+    - scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Переключить на тёмную тему
+    # Тёмная тема
+    - scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Переключить на светлую тему
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.annotate
+    - content.code.copy
+  icon:
+    repo: fontawesome/brands/github
+
+# Плагины
+plugins:
+  - search:
+      lang: ru
+  - git-revision-date-localized:
+      enable_creation_date: true
+      type: date
+  - minify:
+      minify_html: true
+
+# Расширения Markdown
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+      toc_depth: 3
+
+# Навигация
+nav:
+  - Главная: README.md
+
+  - API: api.md
+  - Конфигурация: config.md
+  - Core модули: core.md
+  - Веб-интерфейс: web_interface.md
+  - Задачи: tasks.md
+
+  - Базы данных:
+    - database/README.md
+    - database/postgres.md
+    - database/elastic_search.md
+    - database/qdrant.md
+
+  - Обработка документов:
+    - processing/README.md
+    - processing/pipeline_storage_summary.md
+    - processing/common.md
+    - processing/vectorizers.md
+    - Парсеры:
+      - processing/parsers/README.md
+    - Чанкеры:
+      - processing/chunkers.md
+    - Шаги пайплайна:
+      - processing/steps/README.md
+      - processing/steps/enrichment.md
+      - processing/steps/raptor.md
+
+  - RAG система:
+    - rag.md
+    - rag/retrieval.md
+    - rag/augmented.md
+    - rag/generation.md
+    - rag/deep_research.md
+
+  - NER и кореференция:
+    - ner_coref/README.md
+
+  - Инфраструктура:
+    - infra/README.md
+    - infra/mediawiki_local.md
+    - infra/SECURITY.md
+
+  - Мониторинг:
+    - monitoring/README.md
+    - monitoring/optional_stack.md
+
+  - Тестирование:
+    - TESTING_GUIDE.md
+
+  - Миграции БД: migrations.md
+
+# Дополнительные настройки
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/your-org/kirana
+  # Раскомментируйте для Google Analytics:
+  # analytics:
+  #   provider: google
+  #   property: G-XXXXXXXXXX
